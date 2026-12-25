@@ -103,20 +103,20 @@
   /* ---------- init ---------- */
   R.init = function(displayCanvas){
     disp = displayCanvas;
-    dctx = disp.getContext('2d');
+    dctx = disp.getContext('2d', {alpha:false, desynchronized:true});
     ensureTex();
     R.resize();
   };
   R.setQuality = function(q){ quality = q; R.resize(); };
   R.resize = function(){
     const cw = window.innerWidth, ch = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio||1, R.touch ? 1.0 : 1.5);
     dispW = Math.round(cw*dpr); dispH = Math.round(ch*dpr);
     disp.width = dispW; disp.height = dispH;
     const aspect = dispW/Math.max(1,dispH);
     H = quality;
-    W = Math.max(160, Math.round(H*aspect));
-    if(!buf){ buf = document.createElement('canvas'); bctx = buf.getContext('2d'); }
+    W = Math.max(96, Math.round(H*aspect));
+    if(!buf){ buf = document.createElement('canvas'); bctx = buf.getContext('2d', {alpha:false, desynchronized:true}); }
     buf.width=W; buf.height=H;
     img = bctx.createImageData(W,H);
     pix32 = new Uint32Array(img.data.buffer);
@@ -127,6 +127,11 @@
     bloomX = bloomC.getContext('2d');
     projPlane = (W/2)/Math.tan(FOV/2);
     R.W=W; R.H=H;
+    R.lowRes = H<=262;
+    if(LS.C && LS.C.qual){
+      LS.C.qual.dust = R.lowRes ? 80 : 220;
+      LS.C.qual.partK = R.lowRes ? 0.62 : 1;
+    }
   };
 
   /* ---------- scene ---------- */
@@ -309,18 +314,26 @@
     /* ---------- display pass ---------- */
     dctx.setTransform(1,0,0,1,0,0);
     dctx.globalCompositeOperation='source-over'; dctx.globalAlpha=1; dctx.filter='none';
-    dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality='high';
+    dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = R.touch ? 'low' : 'high';
     dctx.drawImage(buf,0,0,dispW,dispH);
 
-    // bloom
-    bloomX.globalCompositeOperation='source-over';
-    bloomX.drawImage(buf,0,0,bloomC.width,bloomC.height);
-    dctx.save();
-    dctx.globalCompositeOperation='lighter';
-    dctx.globalAlpha = 0.16;
-    dctx.filter = 'blur('+Math.max(3,dispH*0.018)+'px)';
-    dctx.drawImage(bloomC,0,0,dispW,dispH);
-    dctx.restore();
+    // bloom (full = blurred additive; cheap = upscaled 1/4 res additive, no filter cost)
+    const bmode = R.bloomMode || 'full';
+    if(bmode !== 'off'){
+      bloomX.globalCompositeOperation='source-over';
+      bloomX.drawImage(buf,0,0,bloomC.width,bloomC.height);
+      dctx.save();
+      dctx.globalCompositeOperation='lighter';
+      if(bmode === 'cheap'){
+        dctx.globalAlpha = 0.22;
+        dctx.drawImage(bloomC,0,0,dispW,dispH);
+      } else {
+        dctx.globalAlpha = 0.16;
+        dctx.filter = 'blur('+Math.max(3,dispH*0.018)+'px)';
+        dctx.drawImage(bloomC,0,0,dispW,dispH);
+      }
+      dctx.restore();
+    }
 
     R._drawShadows(state);
     R._drawGlows(state);
@@ -375,6 +388,35 @@
     }
     c.restore();
   };
+
+  /* ---------- cached glow sprites (avoids building gradients every frame) ---------- */
+  const glowCache = new Map();
+  function rgbaOf(col, a){
+    if(col && col[0]==='#'){
+      const n = parseInt(col.slice(1), 16);
+      return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+    }
+    if(col && col.indexOf('rgba(')===0){
+      return col.replace(/rgba\(([^)]*),[^,)]+\)$/, 'rgba($1,'+a+')');
+    }
+    return col;
+  }
+  function glowSprite(color, core){
+    const key = color + '|' + (core>0.5?'h':'l');
+    let sp = glowCache.get(key);
+    if(sp) return sp;
+    const n = 64;
+    sp = document.createElement('canvas'); sp.width=n; sp.height=n;
+    const x = sp.getContext('2d');
+    const g2 = x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
+    g2.addColorStop(0, rgbaOf('#ffffff', Math.min(1, core*0.95)));
+    g2.addColorStop(0.22, rgbaOf(color, 0.88));
+    g2.addColorStop(0.55, rgbaOf(color, 0.30));
+    g2.addColorStop(1, rgbaOf(color, 0));
+    x.fillStyle = g2; x.beginPath(); x.arc(n/2,n/2,n/2,0,6.2832); x.fill();
+    glowCache.set(key, sp);
+    return sp;
+  }
 
   /* ---------- glows & ground FX ---------- */
   R._drawGlows = function(state){
@@ -446,12 +488,10 @@
           c.strokeStyle=grd; c.lineWidth=Math.max(1.5, rad*0.5); c.lineCap='round';
           c.beginPath(); c.moveTo(p.sx,p.sy); c.lineTo(p2.sx,p2.sy); c.stroke();
         }
-        const g1 = c.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,rad);
-        g1.addColorStop(0,'rgba(255,255,255,'+(((g.core===undefined?0.85:g.core))*(g.a===undefined?1:g.a))+')');
-        g1.addColorStop(0.25,g.color);
-        g1.addColorStop(1,'rgba(0,0,0,0)');
-        c.globalAlpha=1;
-        c.fillStyle=g1; c.beginPath(); c.arc(p.sx,p.sy,rad,0,6.2832); c.fill();
+        const sp = glowSprite(g.color, g.core===undefined?0.85:g.core);
+        c.globalAlpha = g.a===undefined?1:g.a;
+        c.drawImage(sp, p.sx-rad, p.sy-rad, rad*2, rad*2);
+        c.globalAlpha = 1;
       }
       c.restore();
     }
@@ -479,7 +519,8 @@
   R._drawWeapon = function(state){
     const c = dctx, w = dispW, h = dispH;
     const wp = state.weapon;
-    const s = (h/720);
+    const portrait = h > w*1.15;
+    const s = Math.min(h/720, w/560);
     const bobX = Math.sin((state.time*6.2))*5*s*(state.bob||0);
     const bobY = Math.abs(Math.cos((state.time*6.2)))*6*s*(state.bob||0);
     const rec = wp.recoil||0;
@@ -490,8 +531,8 @@
     const t = state.time;
 
     // gun socket: bottom-right, muzzle pointing up-left
-    const baseX = w*0.70 + bobX + sway*24*s - ads*w*0.10;
-    const baseY = h*0.775 + bobY + rec*38*s + relDip*150*s - ads*h*0.04;
+    const baseX = w*(portrait?0.86:0.70) + bobX + sway*24*s - ads*w*0.10;
+    const baseY = h*(portrait?0.70:0.775) + bobY + rec*38*s + relDip*150*s - ads*h*0.04;
     const rot = -0.42 + rec*0.10 + relDip*0.66 - ads*0.02;
 
     c.save();

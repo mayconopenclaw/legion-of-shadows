@@ -58,6 +58,7 @@
     lights:[], dust:[], toast:[], banner:null,
     stats:null, time:0, nextId:1, shake:0, hitFlash:0, ambient:1, tintR:1,tintG:1,tintB:1,
     boss:null, bossIntro:0, director:{ stage:0, timer:0, waveDone:false },
+    qual:{dust:220, partK:1},
     audio:null,
   };
 
@@ -183,6 +184,7 @@
 
   /* ---------- particles / effects ---------- */
   C.burst = function(x,y,z,n,color,spd){
+    n = Math.max(2, Math.round(n * (C.qual.partK||1)));
     for(let i=0;i<n;i++){
       const a=Math.random()*6.2832, s=(0.3+Math.random())*(spd||1);
       C.particles.push({x,y,z,vx:Math.cos(a)*s*0.6, vy:Math.sin(a)*s*0.6, vz:0.5+Math.random()*1.6*s, life:0.5+Math.random()*0.6, t:0, color, r:0.035+Math.random()*0.03, g:1.2});

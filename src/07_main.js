@@ -7,18 +7,31 @@
 
   const G = LS.G = {
     state:'menu', time:0, last:0, sens:1, vol:0.7, quality:'mid', shakeOn:true,
-    startedOnce:false, accum:0, frames:0, fps:0, _fpsT:0
+    startedOnce:false, accum:0, frames:0, fps:0, _fpsT:0,
+    isTouch:false, perfScale:1, autoPerf:true, _lowFps:0
   };
   const keys = {};
-  const input = {fwd:false,back:false,left:false,right:false,run:false,ads:false,lookX:0,lookY:0};
+  const input = {fwd:false,back:false,left:false,right:false,run:false,ads:false,lookX:0,lookY:0,
+                 analogX:0, analogY:0, fireHeld:false};
+  G.input = input;
   let canvas;
   const SETTINGS_KEY = 'los_settings_v1', BEST_KEY = 'los_best_v1';
 
   function loadSettings(){
-    try{
-      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
+    let s = null;
+    try{ s = JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null'); }catch(e){}
+    if(s){
       G.sens = s.sens||1; G.vol = s.vol===undefined?0.7:s.vol; G.quality = s.quality||'mid'; G.shakeOn = s.shake===undefined?true:!!s.shake;
-    }catch(e){}
+    } else {
+      // defaults per device: phones start light (adaptive perf climbs if the GPU can take it)
+      G.sens = 1; G.vol = 0.7; G.shakeOn = true;
+      G.quality = G.isTouch ? 'low' : 'mid';
+    }
+  }
+  function baseQualityH(q){ return q==='low'?240:(q==='high'?400:320); }
+  function applyPerf(){
+    const h = Math.max(140, Math.round(baseQualityH(G.quality) * G.perfScale));
+    R.setQuality(h);
   }
   function saveSettings(){
     try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify({sens:G.sens, vol:G.vol, quality:G.quality, shake:G.shakeOn})); }catch(e){}
@@ -37,6 +50,7 @@
 
   /* ---------- pointer lock ---------- */
   function lockPointer(){
+    if(G.isTouch) return;
     if(!canvas.requestPointerLock) return;
     try{ const p = canvas.requestPointerLock(); if(p && p.catch) p.catch(()=>{}); }catch(e){}
   }
@@ -54,11 +68,13 @@
     UI.command('follow');
     C.director.setStage(0);
     SND.startAmbient();
+    if(LS.T && LS.T.onStart) LS.T.onStart();
     lockPointer();
   };
   G.pause = function(){
     if(G.state!=='playing') return;
     G.state = 'paused';
+    input.fireHeld = false;
     unlockPointer();
     clearKeys();
     UI.showScreen('scr-pause');
@@ -106,6 +122,7 @@
     for(const k in keys) keys[k]=false;
     input.fwd=input.back=input.left=input.right=input.run=input.ads=false;
     input.lookX=0; input.lookY=0;
+    input.analogX=0; input.analogY=0; input.fireHeld=false;
   }
   function bindInput(){
     window.addEventListener('keydown', (e)=>{
@@ -123,14 +140,14 @@
     document.addEventListener('visibilitychange', ()=>{ if(document.hidden && G.state==='playing') G.pause(); });
 
     document.addEventListener('mousemove', (e)=>{
-      if(G.state!=='playing') return;
+      if(G.state!=='playing' || G.isTouch) return;
       if(document.pointerLockElement !== canvas && G.lockRequired!==false) return;
       const sens = G.sens*0.0019;
       input.lookX += (e.movementX||0)*sens;
       input.lookY += (e.movementY||0)*sens*0.85;
     });
     canvas.addEventListener('mousedown', (e)=>{
-      if(G.state!=='playing') return;
+      if(G.state!=='playing' || G.isTouch) return;
       if(document.pointerLockElement!==canvas && G.lockRequired!==false){ lockPointer(); return; }
       if(e.button===0){ input.fire = true; C.shoot(); }
       if(e.button===2){ input.ads = true; }
@@ -216,10 +233,19 @@
 
     // fps meter (for tests/debug)
     G.frames++;
-    if(ts - (G._fpsT||0) > 1000){ G.fps = G.frames; G.frames=0; G._fpsT = ts; }
+    if(ts - (G._fpsT||0) > 1000){
+      G.fps = G.frames; G.frames=0; G._fpsT = ts;
+      if(G.autoPerf && G.state==='playing' && ts > 4000){
+        const low = G.isTouch ? 34 : 32, high = G.isTouch ? 52 : 55, floor = G.isTouch ? 0.60 : 0.78;
+        if(G.fps < low){ G._lowFps++; if(G._lowFps>=1 && G.perfScale>floor){ G.perfScale = Math.max(floor, +(G.perfScale-0.1).toFixed(2)); applyPerf(); } }
+        else if(G.fps > high && G.perfScale < 1){ G._lowFps = 0; G.perfScale = Math.min(1, +(G.perfScale+0.05).toFixed(2)); applyPerf(); }
+        else G._lowFps = 0;
+      }
+    }
 
     if(G.state==='playing'){
       const inp = gatherInput(dt);
+      if(input.fireHeld) C.shoot();
       C.update(dt, inp);
       input.lookX = 0; input.lookY = 0;
       if(C.player.dead) { G.onDefeat(); }
@@ -256,10 +282,15 @@
   /* ---------- boot ---------- */
   G.boot = async function(){
     canvas = document.getElementById('scene');
+    G.isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+                (navigator.maxTouchPoints > 0 && Math.min(screen.width||9999, screen.height||9999) < 820);
+    document.body.classList.toggle('touch', !!G.isTouch);
     UI.init();
     loadSettings();
+    R.touch = !!G.isTouch;
+    R.bloomMode = G.isTouch ? 'cheap' : 'full';
     R.init(canvas);
-    R.setQuality({low:240, mid:320, high:400}[G.quality]||320);
+    applyPerf();
     try{ await LS.A.init(); }catch(e){ console.warn('asset load', e); }
     // apply key art background
     if(LS.A.keyart && UI.el['title-bg']){
@@ -272,9 +303,11 @@
     UI.el['set-sens'].value = G.sens; UI.el['out-sens'].textContent = G.sens.toFixed(1);
     UI.el['set-vol'].value = Math.round(G.vol*100); UI.el['out-vol'].textContent = Math.round(G.vol*100)+'%';
     UI.el['set-qual'].value = G.quality; UI.el['set-shake'].checked = G.shakeOn;
+    G.perfScale = 1;
 
     C.resetRun();
     bindInput(); bindMenus();
+    if(LS.T && LS.T.init) LS.T.init();
     UI.setHud(false);
     UI.showScreen('scr-title');
     updateRecord();
@@ -315,7 +348,12 @@
     setBossPhase: (ph)=>{ if(C.boss){ C.boss.hp = C.boss.maxHp*(ph===1?1:ph===2?0.6:0.3); } },
     nearest: ()=>{ const p=C.player; let b=null,bd=1e9; for(const e of C.enemies){ if(e.dead) continue; const d=Math.hypot(e.x-p.x,e.y-p.y); if(d<bd){bd=d;b=e;} } return b?{x:b.x,y:b.y,type:b.type,hp:b.hp,state:b.state,dist:bd}:null; },
     forceBossAttack: ()=>{ if(C.boss){ C.boss.cd=0; } },
-    info: ()=>({W:R.W,H:R.H,fps:G.fps,shots:C.stats.shots,hits:C.stats.hits,sprites:(G._frame?G._frame.sprites.length:0)}),
+    info: ()=>({W:R.W,H:R.H,fps:G.fps,shots:C.stats.shots,hits:C.stats.hits,sprites:(G._frame?G._frame.sprites.length:0),touch:G.isTouch,perf:G.perfScale,bloom:R.bloomMode,quality:G.quality}),
+    autoPerf: (on)=>{ G.autoPerf = !!on; },
+    isTouch: ()=>G.isTouch,
+    input: ()=>({ax:input.analogX, ay:input.analogY, fireHeld:input.fireHeld, ads:input.ads, lookX:input.lookX, lookY:input.lookY}),
+    pauseTouch: ()=>G.pause(),
+    playerState: ()=>({x:C.player.x, y:C.player.y, a:C.player.a, pitch:C.player.pitch, ads:C.player.ads, mag:C.player.mag, hp:C.player.hp}),
     skipTimeout: ()=>{ /* noop */ }
   };
 

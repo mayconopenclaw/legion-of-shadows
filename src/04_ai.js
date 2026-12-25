@@ -45,15 +45,17 @@
     // movement
     const chanSlow = p.channel ? 0.35 : 1;
     const adsSlow = p.ads > 0.5 ? 0.62 : 1;
-    const spd = p.speed * (inp.run?p.sprint:1) * chanSlow * adsSlow;
-    let mf = (inp.fwd?1:0) - (inp.back?1:0);
-    let ms = (inp.right?1:0) - (inp.left?1:0);
+    const runMul = (inp.run || Math.abs(inp.analogY||0)>0.92 || Math.abs(inp.analogX||0)>0.94) ? p.sprint : 1;
+    const spd = p.speed * runMul * chanSlow * adsSlow;
+    let mf = (inp.fwd?1:0) - (inp.back?1:0) + (inp.analogY||0);
+    let ms = (inp.right?1:0) - (inp.left?1:0) + (inp.analogX||0);
     const len = Math.hypot(mf,ms);
-    if(len>0){
+    if(len>0.001){
+      const k = Math.min(1, len);
       mf/=len; ms/=len;
       const cx = Math.cos(p.a), cy = Math.sin(p.a);
-      const dx = (cx*mf - cy*ms) * spd*dt;
-      const dy = (cy*mf + cx*ms) * spd*dt;
+      const dx = (cx*mf - cy*ms) * spd*k*dt;
+      const dy = (cy*mf + cx*ms) * spd*k*dt;
       const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy)/0.12));
       for(let i=0;i<steps;i++) C.moveEntity(p, dx/steps, dy/steps, 0.3);
       p.bob = Math.min(1, p.bob + dt*7);
@@ -724,7 +726,9 @@
       glows.push({x:C.boss.x, y:C.boss.y, z:1.15, r:2.0, color:bc, a:0.22});
       glows.push({x:C.boss.x, y:C.boss.y, z:1.35, r:0.55, color:bc, a:0.42});
     }
-    const dust = C.dust.map((d,i)=>({x:d.x + Math.sin(C.time*d.sp + d.ph)*0.35, y:d.y+Math.cos(C.time*d.sp*0.7+d.ph)*0.35, z:d.z + Math.sin(C.time*0.5+d.ph)*0.12, ph:C.time*1.7*d.sp + d.ph, a:d.a, color:d.color}));
+    const dcap = (C.qual && C.qual.dust) ? Math.min(C.qual.dust, C.dust.length) : C.dust.length;
+    const dust = [];
+    for(let i=0;i<dcap;i++){ const d = C.dust[i]; dust.push({x:d.x + Math.sin(C.time*d.sp + d.ph)*0.35, y:d.y+Math.cos(C.time*d.sp*0.7+d.ph)*0.35, z:d.z + Math.sin(C.time*0.5+d.ph)*0.12, ph:C.time*1.7*d.sp + d.ph, a:d.a, color:d.color}); }
     const weapon = {recoil:p.recoil, reload: p.reloading? Math.min(1,p.reloadT/1.5):0, muzzle:p.muzzle, sway:Math.sin((p.walkT||0)*2)*0.35*p.bob, ads:p.ads};
     // tint by boss phase
     let tr=1,tg=1,tb=1, amb=1;

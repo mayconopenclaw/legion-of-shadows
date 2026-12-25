@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060c">
 <title>LEGION OF SHADOWS</title>
 <style>
 {{CSS}}
@@ -85,6 +89,22 @@
   <div id="banner" class="hidden">
     <div id="banner-title"></div>
     <div id="banner-sub"></div>
+  </div>
+
+  <div id="touch-ui" aria-hidden="true">
+    <div id="look-zone"></div>
+    <div id="stick-zone">
+      <div id="stick-base"><div id="stick-knob"></div></div>
+    </div>
+    <div id="touch-buttons">
+      <button class="tbtn" id="tb-ads" type="button"><b>◎</b><small>MIRA</small></button>
+      <button class="tbtn" id="tb-reload" type="button"><b>⟳</b><small>RECARGA</small></button>
+      <button class="tbtn" id="tb-cmd" type="button"><b>F</b><small>COMANDO</small></button>
+      <button class="tbtn" id="tb-extract" type="button"><b>E</b><small>SOMBRA</small></button>
+      <button class="tbtn fire" id="tb-fire" type="button"><b>⌖</b></button>
+    </div>
+    <button class="tbtn small" id="tb-pause" type="button">❚❚</button>
+    <div id="rotate-hint">↻ Vire o aparelho para uma visão mais ampla</div>
   </div>
 
   <div id="hint-bar">

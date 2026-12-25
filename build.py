@@ -4,7 +4,7 @@ import pathlib, re, sys, json
 
 ROOT = pathlib.Path(__file__).parent
 SRC = ROOT / "src"
-ORDER = ["01_assets.js", "02_render.js", "03_world.js", "04_ai.js", "05_audio.js", "06_ui.js", "07_main.js"]
+ORDER = ["01_assets.js", "02_render.js", "03_world.js", "04_ai.js", "05_audio.js", "06_ui.js", "07_main.js", "08_touch.js"]
 
 def build(out_path):
     tpl = (SRC / "00_head.html").read_text(encoding="utf-8")

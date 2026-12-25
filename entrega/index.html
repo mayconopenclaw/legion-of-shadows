@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060c">
 <title>LEGION OF SHADOWS</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -137,7 +141,7 @@ button{font-family:inherit}
 #cinema-bars .top{top:0} #cinema-bars .bot{bottom:0}
 
 /* ============ Screens ============ */
-#screens{position:absolute;inset:0;z-index:10;display:none}
+#screens{position:absolute;inset:0;z-index:10;display:none;overflow:hidden}
 #screens.show{display:block}
 .screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:24px;
   background:radial-gradient(ellipse at 50% 30%,rgba(10,12,26,.72),rgba(2,2,8,.94) 75%)}
@@ -198,6 +202,152 @@ input[type=checkbox]{width:18px;height:18px;accent-color:#39b6dd}
 .stat b{color:#f2e4c6;font-family:var(--font-title);font-size:14px}
 .panel .menu{margin-top:6px}
 @media (max-height:560px){.title-inner{padding:8px}.title-sub{margin:8px auto 16px}.btn{padding:9px 20px}.menu{gap:7px}}
+
+/* ============ Mobile / touch ============ */
+html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body.touch{cursor:default}
+body.touch{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
+body.touch #hint-bar{display:none}
+body.touch #command-mode .cmd-key{display:none}
+body.touch #command-mode::before{content:"MODO ";opacity:.65}
+body.touch #prompt .prompt-key{display:none}
+#touch-ui{display:none;position:absolute;inset:0;pointer-events:none}
+body.touch #touch-ui{display:block}
+
+#look-zone{position:absolute;right:0;top:0;width:58%;height:100%;z-index:1;pointer-events:auto;touch-action:none}
+#stick-zone{position:absolute;left:0;bottom:0;width:46%;height:62%;z-index:2;pointer-events:auto;touch-action:none}
+#stick-base{position:absolute;left:26px;bottom:24px;width:124px;height:124px;border-radius:50%;
+  background:radial-gradient(circle,rgba(10,18,30,.28),rgba(8,12,22,.5) 70%,rgba(8,12,22,.1));
+  border:2px solid rgba(95,227,255,.34);box-shadow:inset 0 0 22px rgba(95,227,255,.12),0 0 22px rgba(0,0,0,.45);
+  opacity:.85;transition:opacity .15s;will-change:transform}
+#stick-base.live{opacity:1;border-color:rgba(95,227,255,.7)}
+#stick-knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#a9d8ff,#2b6f96 62%,#0d2233);
+  border:2px solid rgba(190,240,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.6),0 0 16px rgba(95,227,255,.4);
+  will-change:transform}
+#stick-zone .stick-tip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:9px;letter-spacing:.18em;color:rgba(200,240,255,.5);pointer-events:none}
+
+#touch-buttons{position:absolute;inset:0;pointer-events:none;z-index:3}
+.tbtn{position:absolute;pointer-events:auto;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:64px;height:64px;border-radius:50%;padding:0;color:#dff4ff;font-family:var(--font-title);
+  background:radial-gradient(circle at 36% 30%,rgba(46,72,100,.86),rgba(12,20,34,.9) 70%);
+  border:2px solid rgba(120,200,235,.5);box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 0 14px rgba(95,227,255,.14);
+  user-select:none;-webkit-user-select:none;transition:transform .08s, border-color .08s, background .08s}
+.tbtn b{font-size:20px;line-height:1;font-family:var(--font);font-weight:700}
+.tbtn small{font-size:7px;letter-spacing:.14em;margin-top:3px;opacity:.82;font-family:var(--font)}
+.tbtn:active,.tbtn.down{transform:scale(.93);border-color:var(--cyan);background:radial-gradient(circle at 36% 30%,rgba(70,150,200,.95),rgba(16,40,66,.95) 72%);box-shadow:0 0 22px rgba(95,227,255,.45)}
+.tbtn.fire{width:104px;height:104px;right:calc(20px + var(--sar));bottom:calc(22px + var(--sab));border-color:rgba(255,150,120,.6);
+  background:radial-gradient(circle at 36% 30%,rgba(120,52,44,.9),rgba(30,12,14,.92) 72%);box-shadow:0 6px 18px rgba(0,0,0,.6),inset 0 0 20px rgba(255,110,80,.2)}
+.tbtn.fire b{font-size:38px;color:#ffe3d6}
+.tbtn.fire:active,.tbtn.fire.down{border-color:#ff8a6a;background:radial-gradient(circle at 36% 30%,rgba(210,90,60,.95),rgba(70,20,14,.95) 72%);box-shadow:0 0 28px rgba(255,110,70,.55)}
+#tb-reload{right:calc(136px + var(--sar));bottom:calc(26px + var(--sab));width:58px;height:58px}
+#tb-ads{right:calc(136px + var(--sar));bottom:calc(96px + var(--sab));width:58px;height:58px}
+#tb-cmd{right:calc(208px + var(--sar));bottom:calc(92px + var(--sab));width:56px;height:56px}
+#tb-extract{right:calc(44px + var(--sar));bottom:calc(140px + var(--sab));width:66px;height:66px;border-color:rgba(95,227,255,.8);box-shadow:0 4px 14px rgba(0,0,0,.55),0 0 16px rgba(95,227,255,.28)}
+#tb-extract.ready{animation:tapPulse 1.1s infinite}
+@keyframes tapPulse{50%{box-shadow:0 0 26px rgba(95,227,255,.7),inset 0 0 18px rgba(95,227,255,.35)}}
+#tb-pause{position:absolute;left:calc(12px + var(--sal));top:calc(12px + var(--sat));width:50px;height:50px;font-size:15px;z-index:4}
+.tbtn.small b{font-size:13px}
+
+#rotate-hint{position:absolute;left:50%;top:36%;transform:translateX(-50%) translateY(-50%);
+  padding:6px 14px;border-radius:20px;background:rgba(6,10,18,.72);border:1px solid rgba(201,164,92,.4);
+  font-size:11px;letter-spacing:.08em;color:#f0e2c2;display:none;pointer-events:none;z-index:5;animation:rotFade 6s forwards}
+@keyframes rotFade{0%,80%{opacity:1}100%{opacity:0}}
+
+/* HUD reflow for touch devices */
+body.touch #vitals{left:calc(12px + var(--sal));bottom:auto;top:calc(70px + var(--sat));width:min(190px,30vw);gap:5px}
+body.touch .track{height:12px}
+body.touch .vital-num{font-size:11px;width:26px}
+body.touch #weapon-box{right:calc(14px + var(--sar));bottom:auto;top:calc(64px + var(--sat));text-align:right}
+body.touch #ammo-mag{font-size:30px}
+body.touch #ammo-res{font-size:17px}
+body.touch #weapon-name{font-size:9px}
+body.touch #army-box{top:calc(56px + var(--sat));right:calc(12px + var(--sar));min-width:0}
+body.touch .army-head{font-size:10px}
+body.touch #top-bar{top:calc(8px + var(--sat));width:min(560px,60vw)}
+body.touch #objective-box{padding:5px 12px;min-width:0}
+body.touch #objective{font-size:11.5px}
+body.touch #army-chips{gap:3px}
+body.touch .chip{padding:2px 6px;font-size:8.5px;gap:4px}
+body.touch .chip .cbar{width:32px}
+body.touch #prompt{bottom:14%;padding:8px 14px 8px 10px}
+body.touch .prompt-track{width:180px}
+body.touch #target-box{top:calc(50% - 84px)}
+body.touch #toasts{top:18%}
+body.touch #banner{top:22%}
+body.touch #vignette{background:radial-gradient(ellipse at 50% 52%,rgba(0,0,0,0) 46%,rgba(2,2,8,.42) 82%,rgba(0,0,0,.8) 100%)}
+body.touch .ch-t,body.touch .ch-b{height:10px} body.touch .ch-l,body.touch .ch-r{width:10px}
+
+/* Touch menu sizing */
+body.touch .btn{padding:15px 22px;font-size:13.5px;letter-spacing:.2em}
+body.touch .btn.primary{padding:17px 24px}
+body.touch .title-sub{font-size:12px}
+body.touch .panel{padding:24px 20px}
+body.touch .howto-note{font-size:12.5px}
+
+@media (pointer:coarse){
+  .btn{min-width:min(300px,86vw)}
+  .title-inner{padding:18px}
+}
+/* Small landscape phones (e.g. 667x375, 844x390) */
+@media (max-height:480px){
+  body.touch #vitals{top:8px;left:64px;width:150px}
+  body.touch #weapon-box{top:8px;right:12px}
+  body.touch #army-box{top:50px;right:10px}
+  body.touch #army-chips{flex-direction:row;gap:4px}
+  body.touch #top-bar{top:4px;width:min(420px,44vw)}
+  body.touch #objective-box{padding:3px 10px}
+  body.touch #objective{font-size:10.5px}
+  body.touch #prompt{bottom:11%}
+  #stick-base{width:104px;height:104px;left:calc(18px + var(--sal));bottom:calc(14px + var(--sab))}
+  #stick-knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .tbtn.fire{width:86px;height:86px;right:calc(14px + var(--sar));bottom:calc(14px + var(--sab))}
+  .tbtn.fire b{font-size:30px}
+  #tb-reload{right:calc(108px + var(--sar));bottom:calc(16px + var(--sab));width:52px;height:52px}
+  #tb-ads{right:calc(108px + var(--sar));bottom:calc(76px + var(--sab));width:52px;height:52px}
+  #tb-cmd{right:calc(168px + var(--sar));bottom:calc(78px + var(--sab));width:52px;height:52px}
+  #tb-extract{right:calc(40px + var(--sar));bottom:calc(118px + var(--sab));width:58px;height:58px}
+  #tb-pause{width:44px;height:44px;left:calc(8px + var(--sal));top:calc(8px + var(--sat))}
+  .tbtn small{display:block;font-size:6.5px;letter-spacing:.08em;margin-top:1px}
+  .tbtn b{font-size:17px}
+  .panel{padding:18px 22px}
+  .panel h2{font-size:18px;margin-bottom:12px}
+  .btn{padding:10px 18px;font-size:12px;min-width:240px}
+  .menu{gap:8px}
+  .howto-grid{gap:14px;margin-bottom:12px}
+  .keys{gap:5px;font-size:11.5px}
+  .setting{margin-bottom:12px}
+  .title-main{font-size:clamp(30px,7vw,64px)}
+  .title-kicker{margin-bottom:6px}
+  .title-sub{margin:8px auto 18px}
+  .title-record{margin-top:10px}
+}
+/* Portrait phones */
+@media (max-width:560px) and (orientation:portrait){
+  #stick-base{width:104px;height:104px;left:calc(14px + var(--sal));bottom:calc(16px + var(--sab))}
+  #stick-knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .tbtn.fire{width:88px;height:88px;right:calc(14px + var(--sar));bottom:calc(16px + var(--sab))}
+  .tbtn.fire b{font-size:30px}
+  .tbtn{width:54px;height:54px}
+  .tbtn small{font-size:6.5px;letter-spacing:.06em;margin-top:1px}
+  .tbtn b{font-size:16px}
+  #tb-reload{right:calc(110px + var(--sar));bottom:calc(18px + var(--sab));width:54px;height:54px}
+  #tb-ads{right:calc(110px + var(--sar));bottom:calc(80px + var(--sab));width:54px;height:54px}
+  #tb-cmd{right:calc(48px + var(--sar));bottom:calc(126px + var(--sab));width:54px;height:54px}
+  #tb-extract{right:calc(168px + var(--sar));bottom:calc(84px + var(--sab));width:58px;height:58px}
+  #tb-pause{left:calc(10px + var(--sal));top:calc(10px + var(--sat));width:46px;height:46px}
+  body.touch #vitals{top:calc(64px + var(--sat));left:calc(10px + var(--sal));width:150px}
+  body.touch #army-box{top:108px}
+  body.touch .chip .cname{display:none}
+  body.touch #objective{font-size:11px}
+  #stick-zone{width:52%;height:46%}
+  #look-zone{width:100%;height:76%}
+  body.touch #prompt{bottom:22%}
+  .tbtn.fire{right:16px;bottom:18px}
+  .title-main{font-size:clamp(34px,11vw,56px);letter-spacing:.06em}
+  .title-kicker{letter-spacing:.32em}
+  .btn{min-width:min(280px,84vw)}
+}
 
 </style>
 </head>
@@ -278,6 +428,22 @@ input[type=checkbox]{width:18px;height:18px;accent-color:#39b6dd}
   <div id="banner" class="hidden">
     <div id="banner-title"></div>
     <div id="banner-sub"></div>
+  </div>
+
+  <div id="touch-ui" aria-hidden="true">
+    <div id="look-zone"></div>
+    <div id="stick-zone">
+      <div id="stick-base"><div id="stick-knob"></div></div>
+    </div>
+    <div id="touch-buttons">
+      <button class="tbtn" id="tb-ads" type="button"><b>◎</b><small>MIRA</small></button>
+      <button class="tbtn" id="tb-reload" type="button"><b>⟳</b><small>RECARGA</small></button>
+      <button class="tbtn" id="tb-cmd" type="button"><b>F</b><small>COMANDO</small></button>
+      <button class="tbtn" id="tb-extract" type="button"><b>E</b><small>SOMBRA</small></button>
+      <button class="tbtn fire" id="tb-fire" type="button"><b>⌖</b></button>
+    </div>
+    <button class="tbtn small" id="tb-pause" type="button">❚❚</button>
+    <div id="rotate-hint">↻ Vire o aparelho para uma visão mais ampla</div>
   </div>
 
   <div id="hint-bar">
@@ -631,20 +797,20 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
   /* ---------- init ---------- */
   R.init = function(displayCanvas){
     disp = displayCanvas;
-    dctx = disp.getContext('2d');
+    dctx = disp.getContext('2d', {alpha:false, desynchronized:true});
     ensureTex();
     R.resize();
   };
   R.setQuality = function(q){ quality = q; R.resize(); };
   R.resize = function(){
     const cw = window.innerWidth, ch = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio||1, R.touch ? 1.0 : 1.5);
     dispW = Math.round(cw*dpr); dispH = Math.round(ch*dpr);
     disp.width = dispW; disp.height = dispH;
     const aspect = dispW/Math.max(1,dispH);
     H = quality;
-    W = Math.max(160, Math.round(H*aspect));
-    if(!buf){ buf = document.createElement('canvas'); bctx = buf.getContext('2d'); }
+    W = Math.max(96, Math.round(H*aspect));
+    if(!buf){ buf = document.createElement('canvas'); bctx = buf.getContext('2d', {alpha:false, desynchronized:true}); }
     buf.width=W; buf.height=H;
     img = bctx.createImageData(W,H);
     pix32 = new Uint32Array(img.data.buffer);
@@ -655,6 +821,11 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     bloomX = bloomC.getContext('2d');
     projPlane = (W/2)/Math.tan(FOV/2);
     R.W=W; R.H=H;
+    R.lowRes = H<=262;
+    if(LS.C && LS.C.qual){
+      LS.C.qual.dust = R.lowRes ? 80 : 220;
+      LS.C.qual.partK = R.lowRes ? 0.62 : 1;
+    }
   };
 
   /* ---------- scene ---------- */
@@ -837,18 +1008,26 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     /* ---------- display pass ---------- */
     dctx.setTransform(1,0,0,1,0,0);
     dctx.globalCompositeOperation='source-over'; dctx.globalAlpha=1; dctx.filter='none';
-    dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality='high';
+    dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = R.touch ? 'low' : 'high';
     dctx.drawImage(buf,0,0,dispW,dispH);
 
-    // bloom
-    bloomX.globalCompositeOperation='source-over';
-    bloomX.drawImage(buf,0,0,bloomC.width,bloomC.height);
-    dctx.save();
-    dctx.globalCompositeOperation='lighter';
-    dctx.globalAlpha = 0.16;
-    dctx.filter = 'blur('+Math.max(3,dispH*0.018)+'px)';
-    dctx.drawImage(bloomC,0,0,dispW,dispH);
-    dctx.restore();
+    // bloom (full = blurred additive; cheap = upscaled 1/4 res additive, no filter cost)
+    const bmode = R.bloomMode || 'full';
+    if(bmode !== 'off'){
+      bloomX.globalCompositeOperation='source-over';
+      bloomX.drawImage(buf,0,0,bloomC.width,bloomC.height);
+      dctx.save();
+      dctx.globalCompositeOperation='lighter';
+      if(bmode === 'cheap'){
+        dctx.globalAlpha = 0.22;
+        dctx.drawImage(bloomC,0,0,dispW,dispH);
+      } else {
+        dctx.globalAlpha = 0.16;
+        dctx.filter = 'blur('+Math.max(3,dispH*0.018)+'px)';
+        dctx.drawImage(bloomC,0,0,dispW,dispH);
+      }
+      dctx.restore();
+    }
 
     R._drawShadows(state);
     R._drawGlows(state);
@@ -903,6 +1082,35 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     }
     c.restore();
   };
+
+  /* ---------- cached glow sprites (avoids building gradients every frame) ---------- */
+  const glowCache = new Map();
+  function rgbaOf(col, a){
+    if(col && col[0]==='#'){
+      const n = parseInt(col.slice(1), 16);
+      return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+    }
+    if(col && col.indexOf('rgba(')===0){
+      return col.replace(/rgba\(([^)]*),[^,)]+\)$/, 'rgba($1,'+a+')');
+    }
+    return col;
+  }
+  function glowSprite(color, core){
+    const key = color + '|' + (core>0.5?'h':'l');
+    let sp = glowCache.get(key);
+    if(sp) return sp;
+    const n = 64;
+    sp = document.createElement('canvas'); sp.width=n; sp.height=n;
+    const x = sp.getContext('2d');
+    const g2 = x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
+    g2.addColorStop(0, rgbaOf('#ffffff', Math.min(1, core*0.95)));
+    g2.addColorStop(0.22, rgbaOf(color, 0.88));
+    g2.addColorStop(0.55, rgbaOf(color, 0.30));
+    g2.addColorStop(1, rgbaOf(color, 0));
+    x.fillStyle = g2; x.beginPath(); x.arc(n/2,n/2,n/2,0,6.2832); x.fill();
+    glowCache.set(key, sp);
+    return sp;
+  }
 
   /* ---------- glows & ground FX ---------- */
   R._drawGlows = function(state){
@@ -974,12 +1182,10 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
           c.strokeStyle=grd; c.lineWidth=Math.max(1.5, rad*0.5); c.lineCap='round';
           c.beginPath(); c.moveTo(p.sx,p.sy); c.lineTo(p2.sx,p2.sy); c.stroke();
         }
-        const g1 = c.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,rad);
-        g1.addColorStop(0,'rgba(255,255,255,'+(((g.core===undefined?0.85:g.core))*(g.a===undefined?1:g.a))+')');
-        g1.addColorStop(0.25,g.color);
-        g1.addColorStop(1,'rgba(0,0,0,0)');
-        c.globalAlpha=1;
-        c.fillStyle=g1; c.beginPath(); c.arc(p.sx,p.sy,rad,0,6.2832); c.fill();
+        const sp = glowSprite(g.color, g.core===undefined?0.85:g.core);
+        c.globalAlpha = g.a===undefined?1:g.a;
+        c.drawImage(sp, p.sx-rad, p.sy-rad, rad*2, rad*2);
+        c.globalAlpha = 1;
       }
       c.restore();
     }
@@ -1007,7 +1213,8 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
   R._drawWeapon = function(state){
     const c = dctx, w = dispW, h = dispH;
     const wp = state.weapon;
-    const s = (h/720);
+    const portrait = h > w*1.15;
+    const s = Math.min(h/720, w/560);
     const bobX = Math.sin((state.time*6.2))*5*s*(state.bob||0);
     const bobY = Math.abs(Math.cos((state.time*6.2)))*6*s*(state.bob||0);
     const rec = wp.recoil||0;
@@ -1018,8 +1225,8 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     const t = state.time;
 
     // gun socket: bottom-right, muzzle pointing up-left
-    const baseX = w*0.70 + bobX + sway*24*s - ads*w*0.10;
-    const baseY = h*0.775 + bobY + rec*38*s + relDip*150*s - ads*h*0.04;
+    const baseX = w*(portrait?0.86:0.70) + bobX + sway*24*s - ads*w*0.10;
+    const baseY = h*(portrait?0.70:0.775) + bobY + rec*38*s + relDip*150*s - ads*h*0.04;
     const rot = -0.42 + rec*0.10 + relDip*0.66 - ads*0.02;
 
     c.save();
@@ -1236,6 +1443,7 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     lights:[], dust:[], toast:[], banner:null,
     stats:null, time:0, nextId:1, shake:0, hitFlash:0, ambient:1, tintR:1,tintG:1,tintB:1,
     boss:null, bossIntro:0, director:{ stage:0, timer:0, waveDone:false },
+    qual:{dust:220, partK:1},
     audio:null,
   };
 
@@ -1361,6 +1569,7 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
 
   /* ---------- particles / effects ---------- */
   C.burst = function(x,y,z,n,color,spd){
+    n = Math.max(2, Math.round(n * (C.qual.partK||1)));
     for(let i=0;i<n;i++){
       const a=Math.random()*6.2832, s=(0.3+Math.random())*(spd||1);
       C.particles.push({x,y,z,vx:Math.cos(a)*s*0.6, vy:Math.sin(a)*s*0.6, vz:0.5+Math.random()*1.6*s, life:0.5+Math.random()*0.6, t:0, color, r:0.035+Math.random()*0.03, g:1.2});
@@ -1665,15 +1874,17 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     // movement
     const chanSlow = p.channel ? 0.35 : 1;
     const adsSlow = p.ads > 0.5 ? 0.62 : 1;
-    const spd = p.speed * (inp.run?p.sprint:1) * chanSlow * adsSlow;
-    let mf = (inp.fwd?1:0) - (inp.back?1:0);
-    let ms = (inp.right?1:0) - (inp.left?1:0);
+    const runMul = (inp.run || Math.abs(inp.analogY||0)>0.92 || Math.abs(inp.analogX||0)>0.94) ? p.sprint : 1;
+    const spd = p.speed * runMul * chanSlow * adsSlow;
+    let mf = (inp.fwd?1:0) - (inp.back?1:0) + (inp.analogY||0);
+    let ms = (inp.right?1:0) - (inp.left?1:0) + (inp.analogX||0);
     const len = Math.hypot(mf,ms);
-    if(len>0){
+    if(len>0.001){
+      const k = Math.min(1, len);
       mf/=len; ms/=len;
       const cx = Math.cos(p.a), cy = Math.sin(p.a);
-      const dx = (cx*mf - cy*ms) * spd*dt;
-      const dy = (cy*mf + cx*ms) * spd*dt;
+      const dx = (cx*mf - cy*ms) * spd*k*dt;
+      const dy = (cy*mf + cx*ms) * spd*k*dt;
       const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy)/0.12));
       for(let i=0;i<steps;i++) C.moveEntity(p, dx/steps, dy/steps, 0.3);
       p.bob = Math.min(1, p.bob + dt*7);
@@ -2344,7 +2555,9 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
       glows.push({x:C.boss.x, y:C.boss.y, z:1.15, r:2.0, color:bc, a:0.22});
       glows.push({x:C.boss.x, y:C.boss.y, z:1.35, r:0.55, color:bc, a:0.42});
     }
-    const dust = C.dust.map((d,i)=>({x:d.x + Math.sin(C.time*d.sp + d.ph)*0.35, y:d.y+Math.cos(C.time*d.sp*0.7+d.ph)*0.35, z:d.z + Math.sin(C.time*0.5+d.ph)*0.12, ph:C.time*1.7*d.sp + d.ph, a:d.a, color:d.color}));
+    const dcap = (C.qual && C.qual.dust) ? Math.min(C.qual.dust, C.dust.length) : C.dust.length;
+    const dust = [];
+    for(let i=0;i<dcap;i++){ const d = C.dust[i]; dust.push({x:d.x + Math.sin(C.time*d.sp + d.ph)*0.35, y:d.y+Math.cos(C.time*d.sp*0.7+d.ph)*0.35, z:d.z + Math.sin(C.time*0.5+d.ph)*0.12, ph:C.time*1.7*d.sp + d.ph, a:d.a, color:d.color}); }
     const weapon = {recoil:p.recoil, reload: p.reloading? Math.min(1,p.reloadT/1.5):0, muzzle:p.muzzle, sway:Math.sin((p.walkT||0)*2)*0.35*p.bob, ads:p.ads};
     // tint by boss phase
     let tr=1,tg=1,tb=1, amb=1;
@@ -2681,18 +2894,31 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
 
   const G = LS.G = {
     state:'menu', time:0, last:0, sens:1, vol:0.7, quality:'mid', shakeOn:true,
-    startedOnce:false, accum:0, frames:0, fps:0, _fpsT:0
+    startedOnce:false, accum:0, frames:0, fps:0, _fpsT:0,
+    isTouch:false, perfScale:1, autoPerf:true, _lowFps:0
   };
   const keys = {};
-  const input = {fwd:false,back:false,left:false,right:false,run:false,ads:false,lookX:0,lookY:0};
+  const input = {fwd:false,back:false,left:false,right:false,run:false,ads:false,lookX:0,lookY:0,
+                 analogX:0, analogY:0, fireHeld:false};
+  G.input = input;
   let canvas;
   const SETTINGS_KEY = 'los_settings_v1', BEST_KEY = 'los_best_v1';
 
   function loadSettings(){
-    try{
-      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
+    let s = null;
+    try{ s = JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null'); }catch(e){}
+    if(s){
       G.sens = s.sens||1; G.vol = s.vol===undefined?0.7:s.vol; G.quality = s.quality||'mid'; G.shakeOn = s.shake===undefined?true:!!s.shake;
-    }catch(e){}
+    } else {
+      // defaults per device: phones start light (adaptive perf climbs if the GPU can take it)
+      G.sens = 1; G.vol = 0.7; G.shakeOn = true;
+      G.quality = G.isTouch ? 'low' : 'mid';
+    }
+  }
+  function baseQualityH(q){ return q==='low'?240:(q==='high'?400:320); }
+  function applyPerf(){
+    const h = Math.max(140, Math.round(baseQualityH(G.quality) * G.perfScale));
+    R.setQuality(h);
   }
   function saveSettings(){
     try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify({sens:G.sens, vol:G.vol, quality:G.quality, shake:G.shakeOn})); }catch(e){}
@@ -2711,6 +2937,7 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
 
   /* ---------- pointer lock ---------- */
   function lockPointer(){
+    if(G.isTouch) return;
     if(!canvas.requestPointerLock) return;
     try{ const p = canvas.requestPointerLock(); if(p && p.catch) p.catch(()=>{}); }catch(e){}
   }
@@ -2728,11 +2955,13 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     UI.command('follow');
     C.director.setStage(0);
     SND.startAmbient();
+    if(LS.T && LS.T.onStart) LS.T.onStart();
     lockPointer();
   };
   G.pause = function(){
     if(G.state!=='playing') return;
     G.state = 'paused';
+    input.fireHeld = false;
     unlockPointer();
     clearKeys();
     UI.showScreen('scr-pause');
@@ -2780,6 +3009,7 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     for(const k in keys) keys[k]=false;
     input.fwd=input.back=input.left=input.right=input.run=input.ads=false;
     input.lookX=0; input.lookY=0;
+    input.analogX=0; input.analogY=0; input.fireHeld=false;
   }
   function bindInput(){
     window.addEventListener('keydown', (e)=>{
@@ -2797,14 +3027,14 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     document.addEventListener('visibilitychange', ()=>{ if(document.hidden && G.state==='playing') G.pause(); });
 
     document.addEventListener('mousemove', (e)=>{
-      if(G.state!=='playing') return;
+      if(G.state!=='playing' || G.isTouch) return;
       if(document.pointerLockElement !== canvas && G.lockRequired!==false) return;
       const sens = G.sens*0.0019;
       input.lookX += (e.movementX||0)*sens;
       input.lookY += (e.movementY||0)*sens*0.85;
     });
     canvas.addEventListener('mousedown', (e)=>{
-      if(G.state!=='playing') return;
+      if(G.state!=='playing' || G.isTouch) return;
       if(document.pointerLockElement!==canvas && G.lockRequired!==false){ lockPointer(); return; }
       if(e.button===0){ input.fire = true; C.shoot(); }
       if(e.button===2){ input.ads = true; }
@@ -2890,10 +3120,19 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
 
     // fps meter (for tests/debug)
     G.frames++;
-    if(ts - (G._fpsT||0) > 1000){ G.fps = G.frames; G.frames=0; G._fpsT = ts; }
+    if(ts - (G._fpsT||0) > 1000){
+      G.fps = G.frames; G.frames=0; G._fpsT = ts;
+      if(G.autoPerf && G.state==='playing' && ts > 4000){
+        const low = G.isTouch ? 34 : 32, high = G.isTouch ? 52 : 55, floor = G.isTouch ? 0.60 : 0.78;
+        if(G.fps < low){ G._lowFps++; if(G._lowFps>=1 && G.perfScale>floor){ G.perfScale = Math.max(floor, +(G.perfScale-0.1).toFixed(2)); applyPerf(); } }
+        else if(G.fps > high && G.perfScale < 1){ G._lowFps = 0; G.perfScale = Math.min(1, +(G.perfScale+0.05).toFixed(2)); applyPerf(); }
+        else G._lowFps = 0;
+      }
+    }
 
     if(G.state==='playing'){
       const inp = gatherInput(dt);
+      if(input.fireHeld) C.shoot();
       C.update(dt, inp);
       input.lookX = 0; input.lookY = 0;
       if(C.player.dead) { G.onDefeat(); }
@@ -2930,10 +3169,15 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
   /* ---------- boot ---------- */
   G.boot = async function(){
     canvas = document.getElementById('scene');
+    G.isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+                (navigator.maxTouchPoints > 0 && Math.min(screen.width||9999, screen.height||9999) < 820);
+    document.body.classList.toggle('touch', !!G.isTouch);
     UI.init();
     loadSettings();
+    R.touch = !!G.isTouch;
+    R.bloomMode = G.isTouch ? 'cheap' : 'full';
     R.init(canvas);
-    R.setQuality({low:240, mid:320, high:400}[G.quality]||320);
+    applyPerf();
     try{ await LS.A.init(); }catch(e){ console.warn('asset load', e); }
     // apply key art background
     if(LS.A.keyart && UI.el['title-bg']){
@@ -2946,9 +3190,11 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     UI.el['set-sens'].value = G.sens; UI.el['out-sens'].textContent = G.sens.toFixed(1);
     UI.el['set-vol'].value = Math.round(G.vol*100); UI.el['out-vol'].textContent = Math.round(G.vol*100)+'%';
     UI.el['set-qual'].value = G.quality; UI.el['set-shake'].checked = G.shakeOn;
+    G.perfScale = 1;
 
     C.resetRun();
     bindInput(); bindMenus();
+    if(LS.T && LS.T.init) LS.T.init();
     UI.setHud(false);
     UI.showScreen('scr-title');
     updateRecord();
@@ -2989,7 +3235,12 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
     setBossPhase: (ph)=>{ if(C.boss){ C.boss.hp = C.boss.maxHp*(ph===1?1:ph===2?0.6:0.3); } },
     nearest: ()=>{ const p=C.player; let b=null,bd=1e9; for(const e of C.enemies){ if(e.dead) continue; const d=Math.hypot(e.x-p.x,e.y-p.y); if(d<bd){bd=d;b=e;} } return b?{x:b.x,y:b.y,type:b.type,hp:b.hp,state:b.state,dist:bd}:null; },
     forceBossAttack: ()=>{ if(C.boss){ C.boss.cd=0; } },
-    info: ()=>({W:R.W,H:R.H,fps:G.fps,shots:C.stats.shots,hits:C.stats.hits,sprites:(G._frame?G._frame.sprites.length:0)}),
+    info: ()=>({W:R.W,H:R.H,fps:G.fps,shots:C.stats.shots,hits:C.stats.hits,sprites:(G._frame?G._frame.sprites.length:0),touch:G.isTouch,perf:G.perfScale,bloom:R.bloomMode,quality:G.quality}),
+    autoPerf: (on)=>{ G.autoPerf = !!on; },
+    isTouch: ()=>G.isTouch,
+    input: ()=>({ax:input.analogX, ay:input.analogY, fireHeld:input.fireHeld, ads:input.ads, lookX:input.lookX, lookY:input.lookY}),
+    pauseTouch: ()=>G.pause(),
+    playerState: ()=>({x:C.player.x, y:C.player.y, a:C.player.a, pitch:C.player.pitch, ads:C.player.ads, mag:C.player.mag, hp:C.player.hp}),
     skipTimeout: ()=>{ /* noop */ }
   };
 
@@ -3003,6 +3254,171 @@ window.__LS_ASSETS__ = window.__LS_ASSETS__ = {"sprites": {"archer": {"src": "da
 
   document.addEventListener('DOMContentLoaded', ()=>{ G.boot(); });
   if(document.readyState!=='loading' && !G.ready){ G.boot(); }
+})();
+
+/* ============================================================
+   LS.T — touch controls (joystick, drag-look, action buttons)
+   ============================================================ */
+(function(){
+  const LS = window.LS = window.LS || {};
+  const T = LS.T = {active:false};
+
+  const DEAD = 0.16;
+
+  T.init = function(){
+    const G = LS.G, C = LS.C;
+    if(!G || !G.isTouch) return;
+    T.active = true;
+    const input = G.input;
+
+    const stickZone = document.getElementById('stick-zone');
+    const stickBase = document.getElementById('stick-base');
+    const knob = document.getElementById('stick-knob');
+    const lookZone = document.getElementById('look-zone');
+    const rotateHint = document.getElementById('rotate-hint');
+    if(!stickZone || !lookZone) return;
+
+    /* ---------- virtual joystick: dynamic origin inside left zone ---------- */
+    let sid = null, sCx = 0, sCy = 0, sR = 52;
+    const stickHome = ()=>{
+      stickBase.style.left = ''; stickBase.style.bottom = '';
+      stickBase.classList.remove('live');
+      knob.style.transform = '';
+      input.analogX = 0; input.analogY = 0;
+    };
+    stickZone.addEventListener('pointerdown', (e)=>{
+      if(G.state!=='playing' || sid!==null) return;
+      e.preventDefault();
+      sid = e.pointerId;
+      try{ stickZone.setPointerCapture(sid); }catch(err){}
+      const rect = stickZone.getBoundingClientRect();
+      const W = stickBase.offsetWidth || 124;
+      sR = W * 0.42;
+      sCx = Math.max(W/2, Math.min(rect.width - W/2, e.clientX - rect.left));
+      sCy = Math.max(W/2, Math.min(rect.height - W/2, e.clientY - rect.top));
+      stickBase.style.left = (sCx - W/2) + 'px';
+      stickBase.style.bottom = (rect.height - sCy - W/2) + 'px';
+      stickBase.classList.add('live');
+      input.run = false;
+      T._stickDown = true;
+    }, {passive:false});
+
+    stickZone.addEventListener('pointermove', (e)=>{
+      if(e.pointerId !== sid) return;
+      e.preventDefault();
+      let dx = e.clientX - (stickZone.getBoundingClientRect().left + sCx);
+      let dy = e.clientY - (stickZone.getBoundingClientRect().top + sCy);
+      const d = Math.hypot(dx, dy);
+      if(d > sR){ dx = dx/d*sR; dy = dy/d*sR; }
+      knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+      let ax = dx / sR, ay = -dy / sR;
+      const mag = Math.hypot(ax, ay);
+      if(mag < DEAD){ ax = 0; ay = 0; }
+      else { const k = Math.min(1, (mag - DEAD) / (1 - DEAD)) / mag; ax *= k; ay *= k; }
+      input.analogX = ax; input.analogY = ay;
+      input.run = (ay > 0.9 || Math.abs(ax) > 0.94);
+    }, {passive:false});
+
+    const stickEnd = (e)=>{
+      if(e.pointerId !== sid) return;
+      sid = null; T._stickDown = false;
+      stickHome();
+    };
+    stickZone.addEventListener('pointerup', stickEnd);
+    stickZone.addEventListener('pointercancel', stickEnd);
+    stickZone.addEventListener('lostpointercapture', (e)=>{ if(sid===null) stickHome(); });
+
+    /* ---------- look: drag anywhere on the right zone ---------- */
+    let lid = null, lx = 0, ly = 0;
+    const LSENS = 0.0042;
+    lookZone.addEventListener('pointerdown', (e)=>{
+      if(G.state!=='playing' || lid!==null) return;
+      e.preventDefault();
+      lid = e.pointerId; lx = e.clientX; ly = e.clientY;
+      try{ lookZone.setPointerCapture(lid); }catch(err){}
+    }, {passive:false});
+    lookZone.addEventListener('pointermove', (e)=>{
+      if(e.pointerId !== lid) return;
+      e.preventDefault();
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      lx = e.clientX; ly = e.clientY;
+      const k = G.sens * LSENS * (1 - 0.35*(LS.C.player.ads||0));
+      input.lookX += dx * k;
+      input.lookY += dy * k * 0.85;
+    }, {passive:false});
+    const lookEnd = (e)=>{ if(e.pointerId === lid) lid = null; };
+    lookZone.addEventListener('pointerup', lookEnd);
+    lookZone.addEventListener('pointercancel', lookEnd);
+
+    /* ---------- action buttons ---------- */
+    const hold = (id, onDown, onUp)=>{
+      const el = document.getElementById(id); if(!el) return;
+      el.addEventListener('pointerdown', (e)=>{
+        e.preventDefault(); e.stopPropagation();
+        if(G.state!=='playing') return;
+        el.classList.add('down');
+        try{ el.setPointerCapture(e.pointerId); }catch(err){}
+        onDown && onDown();
+      }, {passive:false});
+      const up = (e)=>{ el.classList.remove('down'); onUp && onUp(); };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('lostpointercapture', up);
+    };
+
+    hold('tb-fire', ()=>{ input.fireHeld = true; C.shoot(); }, ()=>{ input.fireHeld = false; });
+    hold('tb-reload', ()=>{ C.startReload(); });
+    hold('tb-extract', ()=>{ C.tryExtract(); });
+    hold('tb-cmd', ()=>{ C.cycleCommand(); });
+    hold('tb-ads', ()=>{ input.ads = !input.ads; document.getElementById('tb-ads').classList.toggle('down', !!input.ads); });
+
+    const pauseBtn = document.getElementById('tb-pause');
+    if(pauseBtn) pauseBtn.addEventListener('pointerdown', (e)=>{ e.preventDefault(); e.stopPropagation(); G.pause(); }, {passive:false});
+
+    // iOS / Android gesture hygiene
+    const kill = (e)=>e.preventDefault();
+    document.addEventListener('gesturestart', kill, {passive:false});
+    document.addEventListener('gesturechange', kill, {passive:false});
+    document.addEventListener('dblclick', kill, {passive:false});
+
+    // extraction button pulse when a body is eligible
+    setInterval(()=>{
+      const ex = document.getElementById('tb-extract'); if(!ex) return;
+      const p = C.player;
+      const ok = G.state==='playing' && p && C.nearestCorpse && C.nearestCorpse() && C.shadows.length < C.armyCap() && p.energy >= 20;
+      ex.classList.toggle('ready', !!ok);
+    }, 140);
+
+    // rotate hint (portrait phones)
+    const checkOrient = ()=>{
+      if(!rotateHint) return;
+      const portrait = window.innerHeight > window.innerWidth * 1.12;
+      if(portrait && G.state==='playing' && !T._hinted){
+        T._hinted = true;
+        rotateHint.style.display = 'block';
+        rotateHint.style.animation = 'none';
+        void rotateHint.offsetWidth;
+        rotateHint.style.animation = 'rotFade 6s forwards';
+        setTimeout(()=>{ rotateHint.style.display = 'none'; }, 6200);
+      }
+    };
+    T.onStart = ()=>{
+      if(sid!==null){ sid=null; stickHome(); }
+      lid = null;
+      input.analogX = input.analogY = 0; input.fireHeld = false; input.ads = false;
+      const a = document.getElementById('tb-ads'); if(a) a.classList.remove('down');
+      T._hinted = false;
+      checkOrient();
+      // landscape lock when running standalone/fullscreen (Android); ignored elsewhere
+      try{
+        const de = document.documentElement;
+        if((document.fullscreenElement || navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) && screen.orientation && screen.orientation.lock){
+          screen.orientation.lock('landscape').catch(()=>{});
+        }
+      }catch(err){}
+    };
+    T.hideHint = ()=>{ if(rotateHint) rotateHint.style.display='none'; };
+  };
 })();
 
 </script>
