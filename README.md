@@ -4,7 +4,7 @@ FPS de fantasia sombria em **um único arquivo HTML** (raycasting 2.5D em Canvas
 bibliotecas, sem rede). O jogador enfrenta criaturas na Cripta do Abismo, extrai as sombras dos
 inimigos caídos e comanda uma legião que cresce a cada abate — até encarar o **Colosso do Abismo**.
 
-Arquivo entregue: `dist/legion-of-shadows.html` (idêntico a `entrega/index.html`).
+Arquivo entregue: `dist/legion-of-shadows.html` (idêntico a `entrega/index.html`; última versão numerada `dist/legion-of-shadows-v17.html`).
 
 ## Como jogar
 
@@ -113,4 +113,4 @@ scroll, e o desktop continua com bloom completo/qualidade média.
 `flow.js` cobre: etapas 0→5, extração (custo e tempo), legião de 3, chefe nas 3 fases, vitória,
 derrota, pausa — além de erros de console (esperado: 0).
 
-Resultado atual: `flow.js` 17/17, `mobile.js` 28/28, `play.js` sem erros de console.
+Resultado atual: `flow.js` 17/17, `mobile.js` 30/30, `play.js` sem erros de console.

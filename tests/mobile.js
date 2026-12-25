@@ -23,6 +23,13 @@ function check(name, cond, extra){ (cond?pass:fail).push(name); console.log((con
   const shot = async (n) => { await page.waitForTimeout(200); await page.screenshot({ path: path.join(outDir, n + '.png') }); };
   await shot('01-mobile-title');
 
+  const titleFit = await page.evaluate(()=>{
+    const els=[...document.querySelectorAll('#scr-title .btn, #scr-title .title-main')];
+    const bad=[];
+    for(const e of els){ const r=e.getBoundingClientRect(); if(r.top<-1||r.left<-1||r.bottom>window.innerHeight+1||r.right>window.innerWidth+1) bad.push((e.className||e.tagName)+':'+Math.round(r.top)+'..'+Math.round(r.bottom)); }
+    return bad;
+  });
+  check('landscape title screen fits viewport', titleFit.length===0, titleFit);
   check('touch detected', await page.evaluate(()=>LS_TEST.isTouch()));
   check('touch body class', await page.evaluate(()=>document.body.classList.contains('touch')));
   const info0 = await page.evaluate(()=>LS_TEST.info());
@@ -195,6 +202,13 @@ function check(name, cond, extra){ (cond?pass:fail).push(name); console.log((con
   await pp.goto('file://' + file);
   await pp.waitForTimeout(1400);
   await pp.screenshot({ path: path.join(outDir, '08-portrait-title.png') });
+  const pTitleFit = await pp.evaluate(()=>{
+    const els=[...document.querySelectorAll('#scr-title .btn, #scr-title .title-main')];
+    const bad=[];
+    for(const e of els){ const r=e.getBoundingClientRect(); if(r.top<-1||r.left<-1||r.bottom>window.innerHeight+1||r.right>window.innerWidth+1) bad.push((e.className||e.tagName)+':'+Math.round(r.top)+'..'+Math.round(r.bottom)); }
+    return bad;
+  });
+  check('portrait title screen fits viewport', pTitleFit.length===0, pTitleFit);
   const pOver = await pp.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth + 1);
   check('portrait title no h-overflow', pOver);
   await pp.tap('[data-act="start"]');

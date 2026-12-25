@@ -349,6 +349,35 @@ body.touch .howto-note{font-size:12.5px}
   .btn{min-width:min(280px,84vw)}
 }
 
+/* Short landscape phones: keep the whole title screen inside the viewport */
+@media (max-height:470px){
+  .screen{padding:6px}
+  .title-inner{padding:4px 10px;max-width:96vw}
+  .title-kicker{font-size:8px;letter-spacing:.34em;margin-bottom:3px}
+  .title-main{font-size:clamp(24px,5.4vw,44px);letter-spacing:.05em;line-height:.95}
+  .title-main span{font-size:.36em;margin:1px 0}
+  .title-sub{font-size:10px;margin:5px auto 8px;letter-spacing:.08em;line-height:1.35}
+  .menu{gap:5px}
+  .btn{padding:7px 12px;font-size:11px;min-width:min(250px,78vw);letter-spacing:.16em}
+  .btn-ico{margin-right:4px}
+  .title-record{margin-top:6px;font-size:9px}
+  .panel{padding:14px 18px;max-height:96vh}
+  .panel h2{font-size:16px;margin-bottom:8px}
+  .howto-grid{gap:10px;margin-bottom:8px}
+  .howto-col h3{font-size:9.5px;margin-bottom:6px}
+  .keys{gap:4px;font-size:10.5px}
+  .howto-note{font-size:10.5px;line-height:1.45;margin-bottom:6px}
+  kbd{min-width:16px;padding:1px 5px;font-size:9px}
+  .credits-line{font-size:11px;line-height:1.5}
+  .setting{margin-bottom:9px}
+  .setting label{font-size:10.5px;margin-bottom:5px}
+  .stats{gap:5px 14px;margin-bottom:10px}
+  .stat{font-size:10.5px;padding-bottom:3px}
+  .end-sub{font-size:10.5px;margin:-6px auto 10px;line-height:1.4}
+  .big-glyph{font-size:26px;margin-bottom:2px}
+  .panel .menu{margin-top:2px}
+}
+
 </style>
 </head>
 <body>
