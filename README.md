@@ -1,0 +1,80 @@
+# LEGION OF SHADOWS — Ato I: Cripta do Abismo
+
+FPS de fantasia sombria em **um único arquivo HTML** (raycasting 2.5D em Canvas 2D, Web Audio API, sem
+bibliotecas, sem rede). O jogador enfrenta criaturas na Cripta do Abismo, extrai as sombras dos
+inimigos caídos e comanda uma legião que cresce a cada abate — até encarar o **Colosso do Abismo**.
+
+Arquivo entregue: `dist/legion-of-shadows.html` (idêntico a `entrega/index.html`).
+
+## Como jogar
+
+| Ação | Controle |
+|---|---|
+| Mover | W A S D / setas |
+| Correr | SHIFT |
+| Mirar | Mouse (clique para capturar o cursor) |
+| Disparar | Clique esquerdo |
+| Mira precisa (ADS) | Clique direito |
+| Recarregar | R |
+| Extrair sombra | E (perto de um corpo com brilho azul) |
+| Comando da legião | F (SEGUIR → ATACAR → REAGRUPAR) |
+| Pausar | ESC |
+
+## Sistemas
+
+- **Extração de sombras** — corpos ficam 26 s no cenário; pressionar **E** inicia um canal de 0,8 s que
+  custa energia sombria (Soldado 20 · Arqueiro 25 · Guerreiro 35 · Elite 45) e transforma o corpo em
+  uma sombra aliada. Limite inicial de 3 sombras simultâneas. O chefe não pode ser ressuscitado.
+- **Legião** — cada sombra mantém a classe original: Soldado, Arqueiro, Guerreiro, Elite. Elas seguem em
+  formação, detectam hostis, atacam sozinhas, defendem o jogador quando ele é ferido e podem cair em
+  combate. Em **ATACAR** priorizam o alvo próximo da mira; em **REAGRUPAR** voltam para perto do jogador.
+- **Inimigos** — Soldado Sombrio (corpo a corpo), Arqueiro das Trevas (projéteis, mantém distância),
+  Criatura Pesada (golpe em área telegrafado), Cavaleiro Elite (rápido e resistente).
+- **Chefe — Colosso do Abismo** — 3000 PV, três fases (bruto → Fúria → Desespero) com golpes
+  telegrafados por círculos no chão, investida, orbes teleguiados, erupções e invocações.
+- **Progressão** — 6 etapas: contato → primeira extração → legião de 3 → Criatura Pesada → Cavaleiro
+  Elite → chefe, terminando em vitória com estatísticas (abates, sombras, precisão, dano, tempo).
+- **HUD** — vitalidade e energia (inferior esquerdo), munição e arma (inferior direito), mira dinâmica,
+  objetivo (superior), legião e comando (superior direito), nome/classe/vida do alvo sob a mira,
+  barra do chefe com marcadores de fase, prompt de extração com progresso.
+- **Telas** — menu inicial (arte-chave gerada), como jogar, configurações (sensibilidade, volume,
+  qualidade de render, tremor), pausa, derrota e vitória. Preferências e recorde em `localStorage`.
+
+## Arquitetura
+
+```
+src/00_head.html   shell + HUD/menus (placeholders {{CSS}} {{JS}} {{ASSETS_JS}})
+src/style.css      HUD e telas
+src/01_assets.js   decodificação das imagens embutidas, recorte, tingimento "sombra"
+src/02_render.js   renderizador: piso/teto por cast, paredes DDA, billboards, bloom, arma, FX
+src/03_world.js    mapa, colisão, LOS, entidades, combate, extração, snapshot
+src/04_ai.js       IA de inimigos/sombras, chefe, projéteis, diretor de etapas, frame state
+src/05_audio.js    SFX e ambiente sintetizados (WebAudio, sem samples)
+src/06_ui.js       HUD, toasts, banners, estatísticas
+src/07_main.js     estados, input, loop, persistência, hooks LS_TEST
+build.py           concatena e inlines tudo em dist/legion-of-shadows-*.html
+tools/             geração de sprites (SDXL Animagine XL 4.0 local), recorte rembg+chroma, empacotamento
+tests/             play.js (fumaça) e flow.js (progressão completa + telas)
+```
+
+Restrições verificadas no build: nenhuma URL `http`, nenhum `<script src>`/`<link href>`, nenhum
+placeholder restante, tudo executável de `file://`.
+
+## Arte
+
+Sprites dos personagens gerados localmente com **Animagine XL 4.0** (SDXL) no RTX 3070
+(`tools/gen_sprites.py`: 768×1152, 28 passos, CFG 5.5), recortados em `tools/cutout2.py`
+(máscara u2net + chroma key + despill) e embutidos como WebP base64 (`tools/pack_assets.py`).
+Versões sombria/aliada são derivadas em runtime (rim glow ciano, corpo índigo). A arma em primeira
+pessoa e o fundo do menu usam a mesma linha visual.
+
+## Testes
+
+```bash
+python3 build.py vN
+NODE_PATH=~/.hermes/node/lib/node_modules node tests/play.js dist/legion-of-shadows-vN.html vN
+NODE_PATH=~/.hermes/node/lib/node_modules node tests/flow.js dist/legion-of-shadows-vN.html flowN
+```
+
+`flow.js` cobre: etapas 0→5, extração (custo e tempo), legião de 3, chefe nas 3 fases, vitória,
+derrota, pausa — além de erros de console (esperado: 0).

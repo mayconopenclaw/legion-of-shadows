@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LEGION OF SHADOWS</title>
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Cena do jogo"></canvas>
+
+<div id="vignette"></div>
+<div id="damage"></div>
+<div id="flash"></div>
+
+<div id="hud" class="hidden">
+  <div id="top-bar">
+    <div id="objective-box">
+      <div class="obj-label">OBJETIVO</div>
+      <div id="objective">Sobreviva à Cripta do Abismo</div>
+    </div>
+    <div id="boss-wrap" class="hidden">
+      <div class="boss-name"><span class="boss-rune">✦</span> COLOSSO DO ABISMO <span class="boss-rune">✦</span></div>
+      <div class="boss-track">
+        <div class="boss-fill" id="boss-fill"></div>
+        <div class="boss-phase" id="boss-p1"></div>
+        <div class="boss-phase" id="boss-p2"></div>
+      </div>
+      <div class="boss-sub" id="boss-sub">FASE I</div>
+    </div>
+  </div>
+
+  <div id="army-box">
+    <div class="army-head">LEGIÃO <span id="army-count">0/3</span></div>
+    <div id="army-chips"></div>
+    <div id="command-mode"><span class="cmd-key">F</span> <span id="cmd-label">SEGUIR</span></div>
+  </div>
+
+  <div id="target-box" class="hidden">
+    <div id="target-name">Soldado Sombrio</div>
+    <div id="target-class">SOLDADO</div>
+    <div class="target-track"><div id="target-fill"></div></div>
+  </div>
+
+  <div id="crosshair" aria-hidden="true">
+    <i class="ch ch-t"></i><i class="ch ch-b"></i><i class="ch ch-l"></i><i class="ch ch-r"></i>
+    <i class="ch-dot"></i>
+    <svg id="hitmarker" viewBox="0 0 40 40"><path d="M6 6 L16 16 M34 6 L24 16 M6 34 L16 24 M34 34 L24 24"/></svg>
+  </div>
+
+  <div id="vitals">
+    <div class="vital-row">
+      <span class="vital-ico">✚</span>
+      <div class="track hp"><div class="fill" id="hp-fill"></div></div>
+      <span class="vital-num" id="hp-text">100</span>
+    </div>
+    <div class="vital-row">
+      <span class="vital-ico cyan">◈</span>
+      <div class="track en"><div class="fill" id="en-fill"></div></div>
+      <span class="vital-num cyan" id="en-text">100</span>
+    </div>
+  </div>
+
+  <div id="weapon-box">
+    <div id="weapon-name">PISTOLA RUNIFORME</div>
+    <div class="ammo-row">
+      <span id="ammo-mag">12</span><span class="ammo-sep">/</span><span id="ammo-res">60</span>
+    </div>
+    <div id="reload-hint" class="hidden">RECARREGANDO <div class="reload-track"><div id="reload-fill"></div></div></div>
+  </div>
+
+  <div id="prompt" class="hidden">
+    <div class="prompt-key">E</div>
+    <div class="prompt-body">
+      <div class="prompt-title">EXTRAIR SOMBRA</div>
+      <div class="prompt-sub"><span id="prompt-target">Soldado Sombrio</span> · custo <b id="prompt-cost">25</b> energia</div>
+      <div class="prompt-track"><div id="prompt-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <div id="banner" class="hidden">
+    <div id="banner-title"></div>
+    <div id="banner-sub"></div>
+  </div>
+
+  <div id="hint-bar">
+    <span><b>WASD</b> mover</span><span><b>SHIFT</b> correr</span><span><b>CLIQUE</b> atirar</span><span><b>DIR.</b> mirar</span><span><b>R</b> recarregar</span><span><b>E</b> extrair</span><span><b>F</b> comando</span><span><b>ESC</b> pausar</span>
+  </div>
+</div>
+
+<div id="cinema-bars" class="hidden"><div class="bar top"></div><div class="bar bot"></div></div>
+
+<div id="screens">
+  <section class="screen active" id="scr-title">
+    <div class="title-bg" id="title-bg"></div>
+    <div class="title-inner">
+      <div class="title-kicker">CRIPTA DO ABISMO · ATO I</div>
+      <h1 class="title-main">LEGION<span>OF</span>SHADOWS</h1>
+      <div class="title-sub">Erga-se. Abata. Comande as sombras dos seus inimigos.</div>
+      <nav class="menu">
+        <button class="btn primary" data-act="start"><span class="btn-ico">⚔</span> INICIAR JOGO</button>
+        <button class="btn" data-act="howto"><span class="btn-ico">❖</span> COMO JOGAR</button>
+        <button class="btn" data-act="settings"><span class="btn-ico">⚙</span> CONFIGURAÇÕES</button>
+        <button class="btn" data-act="credits"><span class="btn-ico">✦</span> CRÉDITOS</button>
+      </nav>
+      <div class="title-record" id="title-record"></div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-howto">
+    <div class="panel wide">
+      <h2>COMO JOGAR</h2>
+      <div class="howto-grid">
+        <div class="howto-col">
+          <h3>Movimento e combate</h3>
+          <ul class="keys">
+            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover</li>
+            <li><kbd>SHIFT</kbd> correr</li>
+            <li><kbd>MOUSE</kbd> mirar e girar</li>
+            <li><kbd>CLIQUE ESQ.</kbd> disparar</li>
+            <li><kbd>CLIQUE DIR.</kbd> mirar (zoom)</li>
+            <li><kbd>R</kbd> recarregar</li>
+            <li><kbd>ESC</kbd> pausar</li>
+          </ul>
+        </div>
+        <div class="howto-col">
+          <h3>Legião das Sombras</h3>
+          <ul class="keys">
+            <li><kbd>E</kbd> extrair sombra de um inimigo caído</li>
+            <li><kbd>F</kbd> alternar comando: SEGUIR / ATACAR / REAGRUPAR</li>
+          </ul>
+          <p class="howto-note">Cada inimigo ressuscitado mantém sua classe: <b>Soldado</b>, <b>Guerreiro</b>, <b>Arqueiro</b> ou <b>Elite</b>. Sombras lutam sozinhas, defendem você e podem cair em combate. Extrair consome energia sombria, que retorna com o tempo e com abates.</p>
+          <p class="howto-note">Chegue perto do corpo, pressione <b>E</b> e aguarde o canal de extração. O <b>Colosso do Abismo</b> não pode ser ressuscitado — apenas destruído.</p>
+        </div>
+      </div>
+      <button class="btn back" data-act="back">VOLTAR</button>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-settings">
+    <div class="panel">
+      <h2>CONFIGURAÇÕES</h2>
+      <div class="setting">
+        <label for="set-sens">Sensibilidade do mouse <output id="out-sens">1.0</output></label>
+        <input type="range" id="set-sens" min="0.2" max="3" step="0.1" value="1">
+      </div>
+      <div class="setting">
+        <label for="set-vol">Volume <output id="out-vol">70%</output></label>
+        <input type="range" id="set-vol" min="0" max="100" step="1" value="70">
+      </div>
+      <div class="setting">
+        <label for="set-qual">Qualidade de renderização</label>
+        <select id="set-qual">
+          <option value="low">Baixa (480p)</option>
+          <option value="mid" selected>Média (600p)</option>
+          <option value="high">Alta (800p)</option>
+        </select>
+      </div>
+      <div class="setting">
+        <label for="set-shake">Tremor de câmera</label>
+        <input type="checkbox" id="set-shake" checked>
+      </div>
+      <button class="btn back" data-act="back">VOLTAR</button>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-credits">
+    <div class="panel">
+      <h2>CRÉDITOS</h2>
+      <p class="credits-line"><b>LEGION OF SHADOWS</b> — FPS de fantasia sombria em arquivo único.</p>
+      <p class="credits-line">Design, programação, arte procedural, áudio sintetizado: Hermes Agent.</p>
+      <p class="credits-line">Personagens gerados com modelo de difusão local a partir de referências visuais do projeto.</p>
+      <p class="credits-line">Motor: raycasting 2.5D em Canvas, Web Audio API, sem bibliotecas externas.</p>
+      <button class="btn back" data-act="back">VOLTAR</button>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-pause">
+    <div class="panel">
+      <h2>PAUSADO</h2>
+      <nav class="menu">
+        <button class="btn primary" data-act="resume">CONTINUAR</button>
+        <button class="btn" data-act="settings">CONFIGURAÇÕES</button>
+        <button class="btn" data-act="restart">REINICIAR</button>
+        <button class="btn" data-act="quit">SAIR PARA O MENU</button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-defeat">
+    <div class="panel defeat">
+      <div class="big-glyph">☠</div>
+      <h2>A LEGIÃO CAIU</h2>
+      <p class="end-sub">As sombras se dispersam. A cripta reclama seus mortos.</p>
+      <div class="stats" id="defeat-stats"></div>
+      <nav class="menu">
+        <button class="btn primary" data-act="restart">TENTAR NOVAMENTE</button>
+        <button class="btn" data-act="quit">MENU PRINCIPAL</button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-victory">
+    <div class="panel victory">
+      <div class="big-glyph cyan">✦</div>
+      <h2>O ABISMO SILENCIOU</h2>
+      <p class="end-sub">O Colosso foi derrubado. Sua legião marcha sobre as ruínas.</p>
+      <div class="stats" id="victory-stats"></div>
+      <nav class="menu">
+        <button class="btn primary" data-act="restart">JOGAR NOVAMENTE</button>
+        <button class="btn" data-act="quit">MENU PRINCIPAL</button>
+      </nav>
+    </div>
+  </section>
+</div>
+
+<script>
+window.__LS_ASSETS__ = {{ASSETS_JS}};
+</script>
+<script>
+{{JS}}
+</script>
+</body>
+</html>

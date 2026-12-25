@@ -1,0 +1,6 @@
+.venv/
+assets/raw/
+reviews/
+__pycache__/
+*.pyc
+nohup.out
