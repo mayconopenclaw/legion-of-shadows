@@ -22,83 +22,217 @@
     return ((h ^ (h>>>16)) >>> 0) / 4294967295;
   }
   function makeTex(fn, size){
-    const n = size||64, d = new Uint32Array(n*n);
+    const n = size||128, d = new Uint32Array(n*n);
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
       const c = fn(x,y,n);
       d[y*n+x] = 0xff000000 | (Math.max(0,Math.min(255,c[2]))<<16) | (Math.max(0,Math.min(255,c[1]))<<8) | Math.max(0,Math.min(255,c[0]));
     }
     return {w:n,h:n,d};
   }
-  function brickTex(seed, base, moss){
-    return makeTex((x,y,n)=>{
-      const bh=8, bw=16;
+  function brickTex(seed, base, moss, opt){
+    opt = opt || {};
+    const n=opt.n||128, bw = opt.bw||32, bh = opt.bh||16;
+    return makeTex((x,y)=>{
       const row = (y/bh)|0;
       const off = (row%2)?bw/2:0;
-      const bx = ((x+off)%bw), by = y%bh;
-      const mortar = (by<1)||(bx<1);
-      const id = hash((x+off)/bw|0, row, seed);
+      const bx = (((x+off)%bw)+bw)%bw, by = y%bh;
+      const mortar = (by<2)||(bx<2);
+      const id = hash(((x+off)/bw)|0, row, seed);
       let r=base[0],g=base[1],b=base[2];
-      const v = 0.75 + id*0.5;
+      const v = 0.7 + id*0.52;
       r*=v; g*=v; b*=v;
-      if(moss){
-        const m = hash(x>>1,y>>1,seed+77);
-        const m2 = hash(x>>2,y>>2,seed+11);
-        const mm = Math.max(0, (m*0.7+m2*0.6)-0.62);
-        g += mm*40; r += mm*8; b += mm*4;
+      if(!mortar){
+        // soft bevel: light from upper-left, shadow lower-right
+        if(by<=3 || bx<=3){ const k=0.14; r*=1+k; g*=1+k; b*=1+k*0.8; }
+        if(by>=bh-3 || bx>=bw-3){ const k=0.24; r*=1-k; g*=1-k; b*=1-k*0.9; }
+        // rounded corners
+        const cx = Math.min(bx, bw-1-bx), cy = Math.min(by, bh-1-by);
+        if(cx+cy < 4){ r*=0.8; g*=0.8; b*=0.82; }
       }
-      const grain = (hash(x,y,seed+3)-0.5)*16;
+      if(moss){
+        const m = hash((x/2)|0,(y/2)|0,seed+77);
+        const m2 = hash((x/4)|0,(y/4)|0,seed+11);
+        const mm = Math.max(0, (m*0.7+m2*0.6)-0.58);
+        g += mm*50; r += mm*12; b += mm*6;
+        if(!mortar && by<5 && m>0.52){ g += 24; r += 5; }
+      }
+      // fine stone grain + occasional darker pitting
+      const grain = (hash(x,y,seed+3)-0.5)*13 + (hash(x>>1,y>>1,seed+8)-0.5)*9;
       r+=grain; g+=grain; b+=grain;
-      if(mortar){ r*=0.42; g*=0.42; b*=0.46; }
-      // bevel highlight top-left of each brick
-      if(by===1 && bx>1) { r*=1.25; g*=1.25; b*=1.25; }
-      if(by===bh-1) { r*=0.7; g*=0.7; b*=0.75; }
+      if(hash(x,y,seed+19) > 0.992){ r*=0.7; g*=0.7; b*=0.72; }
+      if(mortar){ r*=0.34; g*=0.34; b*=0.4; }
+      // chipped bricks
+      if(!mortar && hash(((x+off)/bw)|0, row, seed+41) > 0.88){
+        if(hash(x,y,seed+42) > 0.82){ r*=0.6; g*=0.6; b*=0.64; }
+      }
+      // subtle warm/cool color drift per brick
+      const tint = (id-0.5)*0.1;
+      r += tint*base[0]; g -= tint*base[1]*0.4; b += tint*base[2]*0.3;
       return [r,g,b];
-    });
+    }, n);
   }
   function makePillarTex(){
-    return makeTex((x,y,n)=>{
-      const fx = Math.abs(Math.sin(x/n*Math.PI*6));
-      let v = 0.55 + fx*0.35;
-      const band = (y%16<2)?0.55:1;
-      const grain = (hash(x,y,9)-0.5)*0.14;
-      const c = 150*v*band*(1+grain);
-      return [c*0.72, c*0.76, c*0.9];
-    });
+    const n=128;
+    return makeTex((x,y)=>{
+      const fx = Math.abs(Math.sin(x/n*Math.PI*7));
+      let v = 0.48 + fx*0.44;
+      const band = (y%32<3)?0.42:1;
+      const cap = (y<6)?1.32:1, baseBand = (y>n-8)?0.8:1;
+      const grain = (hash(x,y,9)-0.5)*0.12;
+      // edge darkening for cylindrical depth
+      const edge = 1 - Math.abs(x/n*2-1)*0.35;
+      const c = 165*v*band*cap*baseBand*edge*(1+grain);
+      return [c*0.7, c*0.74, c*0.92];
+    }, n);
   }
   function makeFloorTex(){
-    return makeTex((x,y,n)=>{
-      const tile = 32;
+    const n=128, tile=64;
+    return makeTex((x,y)=>{
       const tx=(x/tile)|0, ty=(y/tile)|0;
       const fx=x%tile, fy=y%tile;
       const id=hash(tx,ty,5);
-      let v=0.55+id*0.45;
-      const seam = (fx<1||fy<1)?0.45:1;
-      const crack = (hash(x|0,y|0,7)>0.985)?0.6:1;
-      const grain=(hash(x,y,2)-0.5)*0.18;
-      const c = 92*v*seam*crack*(1+grain);
-      return [c*0.86, c*0.9, c*1.08];
-    });
+      let v=0.56+id*0.44;
+      const seam = (fx<2||fy<2)?0.4:1;
+      const bev = (fx<=3||fy<=3)?1.16:((fx>=tile-3||fy>=tile-3)?0.76:1);
+      const crack = (hash(x|0,y|0,7)>0.988)?0.5:1;
+      const grain=(hash(x,y,2)-0.5)*0.14 + (hash(x>>1,y>>1,4)-0.5)*0.09;
+      // worn patch in the tile center
+      const wear = 1 + 0.06*Math.sin((fx/tile)*Math.PI)*Math.sin((fy/tile)*Math.PI)*(id-0.4);
+      const c = 100*v*seam*bev*crack*(1+grain)*wear;
+      return [c*0.84, c*0.89, c*1.06];
+    }, n);
   }
   function makeCeilTex(){
-    return makeTex((x,y,n)=>{
-      const v = 0.35 + hash(x>>1,y>>1,13)*0.4;
-      const stain = hash(x>>2,y>>2,21)>0.7?0.7:1;
-      const c = 70*v*stain;
-      return [c*0.7, c*0.74, c*1.05];
-    });
+    const n=128;
+    return makeTex((x,y)=>{
+      const v = 0.35 + hash(x>>1,y>>1,13)*0.4 + (hash(x>>3,y>>3,17)-0.5)*0.12;
+      const stain = hash(x>>2,y>>2,21)>0.72?0.66:1;
+      const beamX = (y%32<3)?1.32:1;
+      const c = 70*v*stain*beamX;
+      return [c*0.68, c*0.72, c*1.02];
+    }, n);
   }
-  let TEX = null;
+  function texFromCanvas(c){
+    const g = c.getContext('2d');
+    const d = g.getImageData(0,0,c.width,c.height);
+    return {w:c.width, h:c.height, data:d.data};
+  }
+  // wall torch: iron bracket + layered flame (flicker animated by the sprite layer)
+  function makeFlameTex(){
+    const c = document.createElement('canvas'); c.width=48; c.height=96;
+    const g = c.getContext('2d');
+    // bracket
+    g.fillStyle='#1a1a20';
+    g.fillRect(20,62,8,30);
+    g.beginPath(); g.moveTo(12,66); g.lineTo(36,66); g.lineTo(30,76); g.lineTo(18,76); g.closePath(); g.fill();
+    g.fillStyle='rgba(120,100,80,.5)'; g.fillRect(20,62,2,26);
+    // flame layers (teardrop)
+    const flame = (cx, top, bot, w, colA, colB, colC)=>{
+      const grd = g.createLinearGradient(0, top, 0, bot);
+      grd.addColorStop(0, colA); grd.addColorStop(0.45, colB); grd.addColorStop(1, colC);
+      g.fillStyle = grd;
+      g.beginPath();
+      g.moveTo(cx, top);
+      g.bezierCurveTo(cx+w*0.9, top+(bot-top)*0.36, cx+w, top+(bot-top)*0.72, cx, bot);
+      g.bezierCurveTo(cx-w, top+(bot-top)*0.72, cx-w*0.9, top+(bot-top)*0.36, cx, top);
+      g.closePath(); g.fill();
+    };
+    flame(24, 2, 70, 17, 'rgba(255,170,60,.92)', 'rgba(255,120,30,.85)', 'rgba(180,50,10,.25)');
+    flame(24, 18, 70, 11, 'rgba(255,226,150,.95)', 'rgba(255,180,70,.85)', 'rgba(220,90,20,.2)');
+    flame(24, 34, 70, 6, 'rgba(255,250,230,.98)', 'rgba(255,230,170,.8)', 'rgba(255,190,90,.1)');
+    // embers
+    g.fillStyle='rgba(255,190,90,.9)';
+    [[12,26],[37,18],[20,10],[33,34]].forEach(([x,y])=>{ g.beginPath(); g.arc(x,y,1.4,0,6.3); g.fill(); });
+    return texFromCanvas(c);
+  }
+  // slash arc sprite (drawn additively in the display pass)
+  function makeSlashCanvas(col){
+    const c = document.createElement('canvas'); c.width=160; c.height=160;
+    const g = c.getContext('2d');
+    g.translate(80,80);
+    const grd = g.createLinearGradient(-70,-70,70,70);
+    grd.addColorStop(0,'rgba(255,255,255,0)');
+    grd.addColorStop(0.35, col||'rgba(150,235,255,.9)');
+    grd.addColorStop(0.7,'rgba(255,255,255,.98)');
+    grd.addColorStop(1,'rgba(255,255,255,0)');
+    g.strokeStyle = grd; g.lineCap='round';
+    g.shadowColor = col||'#7fe6ff'; g.shadowBlur = 18;
+    for(const [r,lw,a] of [[56,13,0.9],[62,6,0.8],[50,4,0.6]]){
+      g.globalAlpha=a; g.lineWidth=lw;
+      g.beginPath(); g.arc(0,0,r,-1.25,-0.1); g.stroke();
+    }
+    return c;
+  }
+  function makeBrazierTex(){
+    const c = document.createElement('canvas'); c.width=96; c.height=150;
+    const g = c.getContext('2d');
+    // iron bowl
+    const bg = g.createLinearGradient(10,90,86,120);
+    bg.addColorStop(0,'#3a3f4c'); bg.addColorStop(0.4,'#191d26'); bg.addColorStop(1,'#07090e');
+    g.fillStyle=bg; g.strokeStyle='#04060a'; g.lineWidth=3;
+    g.beginPath(); g.moveTo(12,92); g.quadraticCurveTo(48,128,84,92); g.lineTo(74,116); g.quadraticCurveTo(48,132,22,116); g.closePath(); g.fill(); g.stroke();
+    // legs
+    g.strokeStyle='#12151d'; g.lineWidth=6; g.lineCap='round';
+    g.beginPath(); g.moveTo(26,116); g.lineTo(20,146); g.moveTo(70,116); g.lineTo(76,146); g.moveTo(48,124); g.lineTo(48,146); g.stroke();
+    // rim
+    g.fillStyle='#2a2f3b'; g.beginPath(); g.ellipse(48,92,37,10,0,0,6.3); g.fill();
+    g.strokeStyle='rgba(160,175,200,.4)'; g.lineWidth=2; g.beginPath(); g.ellipse(48,92,36,9,0,3.3,6.1); g.stroke();
+    // coals
+    g.fillStyle='rgba(255,120,40,.85)'; g.beginPath(); g.ellipse(48,91,30,7,0,0,6.3); g.fill();
+    // flames (layered)
+    const fl=(cx,top,bot,w,c1,c2,c3)=>{
+      const grd=g.createLinearGradient(0,top,0,bot);
+      grd.addColorStop(0,c1); grd.addColorStop(0.45,c2); grd.addColorStop(1,c3);
+      g.fillStyle=grd; g.beginPath(); g.moveTo(cx,top);
+      g.bezierCurveTo(cx+w*0.95,top+(bot-top)*0.35,cx+w,top+(bot-top)*0.72,cx,bot);
+      g.bezierCurveTo(cx-w,top+(bot-top)*0.72,cx-w*0.95,top+(bot-top)*0.35,cx,top); g.closePath(); g.fill();
+    };
+    fl(48,6,92,26,'rgba(255,170,60,.94)','rgba(255,110,26,.86)','rgba(170,40,8,.2)');
+    fl(40,24,92,15,'rgba(255,214,130,.95)','rgba(255,160,50,.85)','rgba(200,70,10,.15)');
+    fl(56,30,92,12,'rgba(255,206,110,.9)','rgba(255,140,40,.8)','rgba(200,60,10,.12)');
+    fl(48,46,92,8,'rgba(255,252,235,.98)','rgba(255,225,160,.85)','rgba(255,180,80,.1)');
+    g.fillStyle='rgba(255,200,110,.9)';
+    [[20,40],[76,30],[30,16],[70,54],[12,66]].forEach(([x,y])=>{ g.beginPath(); g.arc(x,y,1.6,0,6.3); g.fill(); });
+    return texFromCanvas(c);
+  }
+  function makePuffTex(){
+    const c = document.createElement('canvas'); c.width=160; c.height=90;
+    const g = c.getContext('2d');
+    // layered soft blobs for volumetric mist
+    for(const [x,y,r,a] of [[80,52,52,0.16],[50,50,38,0.12],[112,48,36,0.12],[80,40,30,0.1],[60,44,20,0.1]]){
+      const grd=g.createRadialGradient(x,y,0,x,y,r);
+      grd.addColorStop(0,'rgba(150,180,225,'+a+')');
+      grd.addColorStop(0.6,'rgba(120,150,210,'+(a*0.45)+')');
+      grd.addColorStop(1,'rgba(90,110,180,0)');
+      g.fillStyle=grd; g.beginPath(); g.arc(x,y,r,0,6.3); g.fill();
+    }
+    return texFromCanvas(c);
+  }
+  let TEX = null, FLAME = null, SLASH = {}, STONE = [], PROPS = {};
   function ensureTex(){
     if(TEX) return;
     TEX = {
-      1: brickTex(1,[132,124,116],false),
-      2: brickTex(2,[72,86,74],true),
+      1: brickTex(1,[138,128,118],false),
+      2: brickTex(2,[74,88,78],true),
       3: makePillarTex(),
-      4: brickTex(4,[92,58,72],true),
+      4: brickTex(4,[96,58,76],true),
+      5: brickTex(5,[120,112,104],false,{bw:32,bh:32}),
       floor: makeFloorTex(),
       ceil: makeCeilTex()
     };
+    FLAME = makeFlameTex();
+    PROPS = { brazier: makeBrazierTex(), puff: makePuffTex() };
+    SLASH = {
+      cyan: makeSlashCanvas('rgba(120,230,255,.95)'),
+      orange: makeSlashCanvas('rgba(255,150,70,.95)'),
+      red: makeSlashCanvas('rgba(255,70,80,.95)'),
+      violet: makeSlashCanvas('rgba(170,110,255,.95)')
+    };
   }
+  R.PROPS = ()=>PROPS;
+  R.FLAME = ()=>FLAME;
+  R._tex = function(k){ ensureTex(); return TEX[k]; };
+  R.SLASH = (k)=>SLASH[k]||SLASH.cyan;
 
   /* ---------- init ---------- */
   R.init = function(displayCanvas){
@@ -126,7 +260,7 @@
     bloomC.height = Math.max(45, Math.round(H*bloomD));
     bloomX = bloomC.getContext('2d');
     projPlane = (W/2)/Math.tan(FOV/2);
-    R.W=W; R.H=H;
+    R.W=W; R.H=H; R.dispW=dispW; R.dispH=dispH;
     R.lowRes = H<=262;
     if(LS.C && LS.C.qual){
       LS.C.qual.dust = R.lowRes ? 80 : 220;
@@ -134,33 +268,70 @@
     }
   };
 
+  /* ---------- lighting helpers ---------- */
+  const FLA = new Float32Array(2048), FLG = new Float32Array(2048), FLB = new Float32Array(2048);
+  let LX = new Float32Array(24), LY = new Float32Array(24), LI = new Float32Array(24),
+      LC = new Float32Array(72), LR2 = new Float32Array(24), NL = 0;
+  function prepLights(state){
+    const L = state.lights || [];
+    NL = Math.min(L.length, 24);
+    const t = state.time || 0;
+    for(let i=0;i<NL;i++){
+      const l = L[i];
+      LX[i]=l.x; LY[i]=l.y;
+      const fl = 1 + 0.09*Math.sin(t*9.3 + i*1.7) + 0.05*Math.sin(t*23.1 + i*2.3);
+      LI[i] = (l.int===undefined?1:l.int) * fl;
+      const c = l.col || [1,0.62,0.3];
+      LC[i*3]=c[0]; LC[i*3+1]=c[1]; LC[i*3+2]=c[2];
+      LR2[i] = (l.rad||2.6); LR2[i] = LR2[i]*LR2[i];
+    }
+    // muzzle flash transient light
+    if(state.flash && state.flash.int>0.01 && NL<24){
+      const f = state.flash;
+      LX[NL]=f.x; LY[NL]=f.y; LI[NL]=f.int; LC[NL*3]=f.col[0]; LC[NL*3+1]=f.col[1]; LC[NL*3+2]=f.col[2];
+      LR2[NL]=f.rad*f.rad; NL++;
+    }
+  }
+  function lightSample(wx, wy, out){
+    let r=0,g=0,b=0;
+    for(let k=0;k<NL;k++){
+      const dx=wx-LX[k], dy=wy-LY[k];
+      const d2=dx*dx+dy*dy;
+      const r2=LR2[k];
+      if(d2<r2){
+        let a = 1 - d2/r2; a = a*a; a *= LI[k];
+        r += LC[k*3]*a; g += LC[k*3+1]*a; b += LC[k*3+2]*a;
+      }
+    }
+    out[0]=r; out[1]=g; out[2]=b;
+  }
+
   /* ---------- scene ---------- */
-  R.frame = function(state){
+  R._swFrame = function(state){
     const map = state.map || (LS.C && {w:LS.C.w,h:LS.C.h,grid:LS.C.grid}); const mw = map.w, mh = map.h, grid = map.grid;
     camX = state.cam.x; camY = state.cam.y; camA = state.cam.a;
     camH = 0.55;
     camPitch = state.cam.pitch || 0;
     dirX = Math.cos(camA); dirY = Math.sin(camA);
-    // plane perpendicular, length = tan(fov/2)
-    const pl = Math.tan(FOV/2) * (W/H) * (H/W) ; // plane in raycast space uses camX in [-1,1] over width
-    const planeLen = Math.tan(FOV/2) * (W/H) * (H/W)      ; // = tan(fov/2)
+    const planeLen = Math.tan(FOV/2);
     planeX = -dirY*planeLen; planeY = dirX*planeLen;
     projPlane = (W/2)/Math.tan(FOV/2);
     horizon = Math.round(H*0.5 + camPitch + (state.cam.shakeY||0));
     const amb = state.ambient || 1;
     const tintR = state.tintR||1, tintG = state.tintG||1, tintB = state.tintB||1;
+    prepLights(state);
+    const ls = [0,0,0];
 
     /* floor & ceiling casting */
-    const fl = TEX.floor.d, cl = TEX.ceil.d, tsz = TEX.floor.w, tmask = tsz-1;
+    const fl = TEX.floor.d, cl = TEX.ceil.d, tsz = TEX.floor.w, tmask = tsz-1, tbits = tsz-1;
     const hf = camH, hc = 1.0 - camH;
-    // ceiling rows
+    // ceiling rows (ambient only + soft horizon glow)
     for(let y=0;y<horizon;y++){
       const p = horizon - y;
       if(p<=0) continue;
       const rowDist = (hc*projPlane)/p;
-      if(rowDist>26){ // full fog
-        const fx=(FOG.r*amb), fg=(FOG.g*amb), fb=(FOG.b*amb);
-        const col = 0xff000000 | (Math.min(255,fb)<<16)|(Math.min(255,fg)<<8)|Math.min(255,fx);
+      if(rowDist>26){
+        const col = 0xff000000 | (Math.min(255,FOG.b*amb)<<16)|(Math.min(255,FOG.g*amb)<<8)|Math.min(255,FOG.r*amb);
         const off=y*W; for(let x=0;x<W;x++) pix32[off+x]=col; continue;
       }
       const fog = Math.exp(-rowDist*0.085)*amb;
@@ -169,24 +340,26 @@
       const stepX = rowDist*(2*planeX)/W, stepY = rowDist*(2*planeY)/W;
       let fxw = camX + rowDist*rdx0, fyw = camY + rowDist*rdy0;
       const off=y*W;
+      const fr=FOG.r*inv*tintR, fg=FOG.g*inv*tintG, fb=FOG.b*inv*tintB;
       for(let x=0;x<W;x++){
         const cx = ((fxw*tsz)|0)&tmask, cy=((fyw*tsz)|0)&tmask;
         const c = cl[cy*tsz+cx];
-        const r=(c&255)*fog, g=((c>>8)&255)*fog, b=((c>>16)&255)*fog;
-        pix32[off+x] = 0xff000000 | ((b+ (FOG.b*amb)*inv)<<16 & 0xff0000) | ((g+(FOG.g*amb)*inv)<<8 & 0xff00) | ((r+(FOG.r*amb)*inv)&0xff);
+        const r=(c&255)*fog*tintR, g=((c>>8)&255)*fog*tintG, b=((c>>16)&255)*fog*tintB;
+        pix32[off+x] = 0xff000000 | (((b+fb)&255)<<16) | (((g+fg)&255)<<8) | ((r+fr)&255);
         fxw+=stepX; fyw+=stepY;
       }
     }
-    // floor rows
+    // floor rows (ambient + point lights sampled every 4 px, interpolated)
+    const lrA = FLA, lgA = FLG, lbA = FLB;
     for(let y=horizon;y<H;y++){
       const p = y - horizon;
       if(p<=0.5){
-        const col = 0xff000000 | (Math.min(255,(FOG.b*amb))<<16)|(Math.min(255,FOG.g*amb)<<8)|Math.min(255,FOG.r*amb);
+        const col = 0xff000000 | (Math.min(255,FOG.b*amb)<<16)|(Math.min(255,FOG.g*amb)<<8)|Math.min(255,FOG.r*amb);
         const off=y*W; for(let x=0;x<W;x++) pix32[off+x]=col; continue;
       }
       const rowDist = (hf*projPlane)/p;
       if(rowDist>26){
-        const col = 0xff000000 | (Math.min(255,(FOG.b*amb))<<16)|(Math.min(255,FOG.g*amb)<<8)|Math.min(255,FOG.r*amb);
+        const col = 0xff000000 | (Math.min(255,FOG.b*amb)<<16)|(Math.min(255,FOG.g*amb)<<8)|Math.min(255,FOG.r*amb);
         const off=y*W; for(let x=0;x<W;x++) pix32[off+x]=col; continue;
       }
       const fog = Math.exp(-rowDist*0.085)*amb;
@@ -195,17 +368,39 @@
       const stepX = rowDist*(2*planeX)/W, stepY = rowDist*(2*planeY)/W;
       let fxw = camX + rowDist*rdx0, fyw = camY + rowDist*rdy0;
       const off=y*W;
-      const fr=FOG.r*amb*inv, fg=FOG.g*amb*inv, fb=FOG.b*amb*inv;
-      for(let x=0;x<W;x++){
-        const cx=((fxw*tsz)|0)&tmask, cy=((fyw*tsz)|0)&tmask;
-        const c = fl[cy*tsz+cx];
-        const r=(c&255)*fog+fr, g=((c>>8)&255)*fog+fg, b=((c>>16)&255)*fog+fb;
-        pix32[off+x]=0xff000000|((b&255)<<16)|((g&255)<<8)|(r&255);
-        fxw+=stepX; fyw+=stepY;
+      const fr=FOG.r*inv*tintR, fg=FOG.g*inv*tintG, fb=FOG.b*inv*tintB;
+      if(NL>0){
+        // pre-sample lights on this row every 4 pixels
+        let sxw=fxw, syw=fyw, si=0;
+        for(let x=0;x<W-3;x+=4){
+          lightSample(sxw, syw, ls);
+          lrA[si]=ls[0]; lgA[si]=ls[1]; lbA[si]=ls[2]; si++;
+          sxw+=stepX*4; syw+=stepY*4;
+        }
+        let cur=0, nxt=1, t4=0;
+        for(let x=0;x<W;x++){
+          const cx=((fxw*tsz)|0)&tmask, cy=((fyw*tsz)|0)&tmask;
+          const c = fl[cy*tsz+cx];
+          const lr = lrA[cur] + (lrA[nxt]-lrA[cur])*(t4*0.25);
+          const lg = lgA[cur] + (lgA[nxt]-lgA[cur])*(t4*0.25);
+          const lb = lbA[cur] + (lbA[nxt]-lbA[cur])*(t4*0.25);
+          const r=((c&255)*(fog+lr))*tintR+fr, g=(((c>>8)&255)*(fog+lg))*tintG+fg, b=(((c>>16)&255)*(fog+lb))*tintB+fb;
+          pix32[off+x]=0xff000000|((b&255)<<16)|((g&255)<<8)|(r&255);
+          fxw+=stepX; fyw+=stepY;
+          if(++t4===4){ t4=0; cur=nxt; nxt++; if(nxt>si){ nxt=si; } }
+        }
+      } else {
+        for(let x=0;x<W;x++){
+          const cx=((fxw*tsz)|0)&tmask, cy=((fyw*tsz)|0)&tmask;
+          const c = fl[cy*tsz+cx];
+          const r=(c&255)*fog*tintR+fr, g=((c>>8)&255)*fog*tintG+fg, b=((c>>16)&255)*fog*tintB+fb;
+          pix32[off+x]=0xff000000|((b&255)<<16)|((g&255)<<8)|(r&255);
+          fxw+=stepX; fyw+=stepY;
+        }
       }
     }
 
-    /* walls: DDA */
+    /* walls: DDA + per-column point lighting */
     const posX = camX, posY = camY;
     for(let x=0;x<W;x++){
       const camXp = 2*x/W - 1;
@@ -241,15 +436,27 @@
       const inv = 1-fog;
       let y0 = Math.max(0, Math.ceil(yTop)), y1 = Math.min(H-1, Math.floor(yBot));
       const invSpan = 1/Math.max(0.0001,(yBot-yTop));
-      const fr = FOG.r*inv, fg=FOG.g*inv, fb=FOG.b*inv;
-      // vertical light gradient: brighter at eye line, darker at top
+      const fr = FOG.r*inv*tintR, fg = FOG.g*inv*tintG, fb = FOG.b*inv*tintB;
+      // point lights at the wall hit point
+      let lr=0, lg=0, lb=0;
+      if(NL>0){
+        const hx = posX + rdx*perp, hy = posY + rdy*perp;
+        lightSample(hx, hy, ls);
+        const k = sideK*0.92;
+        lr = ls[0]*k; lg = ls[1]*k; lb = ls[2]*k;
+      }
+      const shBase = fog*sideK;
       for(let y=y0;y<=y1;y++){
         const ty = (((y - yTop)*invSpan)*tsz2)|0;
-        const c = td[((ty&63)*tsz2)+texX];
-        let sh = fog*sideK;
-        const vg = 1 - Math.abs((y-yTop)*invSpan - camH)*0.35;
-        sh*=vg;
-        let r=(c&255)*sh+fr, g=((c>>8)&255)*sh+fg, b=((c>>16)&255)*sh+fb;
+        const c = td[((ty&(tsz2-1))*tsz2)+texX];
+        const gv = (y-yTop)*invSpan;
+        // vertical gradient: darker into the ceiling, soft bounce at floor level
+        let vg = 0.72 + 0.4*(1-Math.abs(gv-camH)*1.15);
+        if(gv>0.9) vg *= 1 - (gv-0.9)*2.6;
+        if(gv<0.06) vg *= 0.62 + gv*6;
+        if(vg<0.25) vg=0.25;
+        const sh = shBase*vg;
+        let r=((c&255)*(sh+lr*vg))*tintR+fr, g=(((c>>8)&255)*(sh+lg*vg))*tintG+fg, b=(((c>>16)&255)*(sh+lb*vg))*tintB+fb;
         pix32[y*W+x]=0xff000000|((b&255)<<16)|((g&255)<<8)|(r&255);
       }
     }
@@ -264,32 +471,61 @@
       const dx = s.x-camX, dy = s.y-camY;
       const tX = invDet*(dirY*dx - dirX*dy);
       const tY = invDet*(-planeY*dx + planeX*dy);
-      if(tY<0.28 || tY>24) continue;
+      if(tY < (s.minDist||0.22) || tY>24) continue;
       const tex = s.tex; if(!tex) continue;
+      const acr = Math.cos(camA), asr = Math.sin(camA);
       const scrX = (W/2)*(1 + tX/tY);
-      const hPx = (s.z1-s.z0)*projPlane/tY;
-      const wPx = hPx*(tex.w/tex.h)*(s.wscale||1);
+      const hPx0 = (s.z1-s.z0)*projPlane/tY;
+      const wPx = hPx0*(tex.w/tex.h)*(s.wscale||1);
       const yBot = horizon + (camH - s.z0)*projPlane/tY;
-      const yTop = yBot - hPx;
-      const left = scrX - wPx/2;
-      let x0 = Math.max(0, Math.ceil(left)), x1 = Math.min(W-1, Math.floor(left+wPx));
-      let y0 = Math.max(0, Math.ceil(yTop)), y1 = Math.min(H-1, Math.floor(yBot));
+      const yTop = yBot - hPx0;
+      const rot = s.rot||0, cr=Math.cos(rot), sr=Math.sin(rot);
+      const mirror = !!s.mirror;
+      const legShift = s.legShift||0;
+      const hasXf = rot!==0 || mirror || legShift!==0;
+      let left = scrX - wPx/2;
+      let x0, x1, y0, y1;
+      if(rot!==0){
+        // rotate about the feet pivot: expand the bounding box
+        const cs=[-wPx/2,-wPx/2,wPx/2,wPx/2], sn=[-hPx0,0,-hPx0,0];
+        let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+        for(let k=0;k<4;k++){
+          const rx = cs[k]*cr - sn[k]*sr, ry = cs[k]*sr + sn[k]*cr;
+          if(rx<minX)minX=rx; if(rx>maxX)maxX=rx; if(ry<minY)minY=ry; if(ry>maxY)maxY=ry;
+        }
+        x0 = Math.max(0, Math.ceil(scrX + minX)); x1 = Math.min(W-1, Math.floor(scrX + maxX));
+        y0 = Math.max(0, Math.ceil(yBot + minY)); y1 = Math.min(H-1, Math.floor(yBot + maxY));
+      } else {
+        x0 = Math.max(0, Math.ceil(left)); x1 = Math.min(W-1, Math.floor(left+wPx));
+        y0 = Math.max(0, Math.ceil(yTop)); y1 = Math.min(H-1, Math.floor(yBot));
+      }
       if(x1<x0||y1<y0) continue;
       const fog = Math.exp(-tY*0.075)*(s.light!==undefined?s.light:amb);
       const inv=1-fog;
-      const fr=FOG.r*inv, fg=FOG.g*inv, fb=FOG.b*inv;
+      const fr=FOG.r*inv*tintR, fg=FOG.g*inv*tintG, fb=FOG.b*inv*tintB;
+      // dynamic light on the sprite
+      let slr=0, slg=0, slb=0;
+      if(NL>0){ lightSample(s.x, s.y, ls); slr=ls[0]*0.85; slg=ls[1]*0.85; slb=ls[2]*0.85; }
       const flash = s.flash||0;
-      const rot = s.rot||0, cr=Math.cos(rot), sr=Math.sin(rot);
-      const asp = wPx/Math.max(1,hPx);
+      const asp = wPx/Math.max(1,hPx0);
       const td = tex.data, tw=tex.w, th=tex.h;
       const alphaMul = s.alpha===undefined?1:s.alpha;
       const cr2 = s.rMul||1, cg2 = s.gMul||1, cb2 = s.bMul||1;
+      const d = img.data;
       for(let x=x0;x<=x1;x++){
         if(tY >= zbuf[x]) continue;
-        let u0 = (x+0.5-left)/wPx;
+        const u0 = (x+0.5-left)/wPx;
         for(let y=y0;y<=y1;y++){
-          let u=u0, v=(y+0.5-yTop)/hPx;
-          if(rot){ const du=(u-0.5)/Math.max(0.05,asp), dv=v-0.5; u=0.5 + (du*cr + dv*sr)*Math.max(0.05,asp); v=0.5 + (-du*sr + dv*cr); }
+          let u = u0, v = (y+0.5-yTop)/hPx0;
+          if(hasXf){
+            if(mirror) u = 1-u;
+            if(legShift && v>0.56){ u += legShift*((v-0.56)/0.44); }
+            if(rot!==0){
+              const sx = (u-0.5)*wPx, sy = (v-1)*hPx0;
+              const sx2 = sx*cr + sy*sr, sy2 = -sx*sr + sy*cr;
+              u = 0.5 + sx2/wPx; v = 1 + sy2/hPx0;
+            }
+          }
           if(u<0||u>=1||v<0||v>=1) continue;
           const ti = (((v*th)|0)*tw + ((u*tw)|0))*4;
           const a = td[ti+3];
@@ -297,9 +533,8 @@
           const af = (a/255)*alphaMul;
           let r = td[ti]*cr2, g = td[ti+1]*cg2, b = td[ti+2]*cb2;
           if(flash>0){ r += (255-r)*flash; g += (255-g)*flash; b += (255-b)*flash; }
-          r = r*fog+fr; g=g*fog+fg; b=b*fog+fb;
+          r = (r*(fog+slr))*tintR+fr; g=(g*(fog+slg))*tintG+fg; b=(b*(fog+slb))*tintB+fb;
           const o = (y*W+x)*4;
-          const d = img.data;
           const ia = 1-af;
           d[o]   = r*af + d[o]*ia;
           d[o+1] = g*af + d[o+1]*ia;
@@ -336,10 +571,90 @@
     }
 
     R._drawShadows(state);
+    R._drawGround(state);
+    R._drawSlashes(state);
     R._drawGlows(state);
     R._drawWeapon(state);
     R._drawMuzzle(state);
   };
+
+  /* ---------- shared 2D display pass ---------- */
+  R._display = function(state, src){
+
+
+    /* ---------- display pass ---------- */
+    dctx.setTransform(1,0,0,1,0,0);
+    dctx.globalCompositeOperation='source-over'; dctx.globalAlpha=1; dctx.filter='none';
+    dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = R.touch ? 'low' : 'high';
+    dctx.drawImage(src,0,0,dispW,dispH);
+
+    // bloom (full = blurred additive; cheap = upscaled 1/4 res additive, no filter cost)
+    const bmode = R.bloomMode || 'full';
+    if(bmode !== 'off'){
+      bloomX.globalCompositeOperation='source-over';
+      bloomX.drawImage(src,0,0,bloomC.width,bloomC.height);
+      dctx.save();
+      dctx.globalCompositeOperation='lighter';
+      if(bmode === 'cheap'){
+        dctx.globalAlpha = 0.22;
+        dctx.drawImage(bloomC,0,0,dispW,dispH);
+      } else {
+        dctx.globalAlpha = 0.16;
+        dctx.filter = 'blur('+Math.max(3,dispH*0.018)+'px)';
+        dctx.drawImage(bloomC,0,0,dispW,dispH);
+      }
+      dctx.restore();
+    }
+
+    R._drawShadows(state);
+    R._drawGround(state);
+    R._drawSlashes(state);
+    R._drawGlows(state);
+    R._drawWeapon(state);
+    R._drawMuzzle(state);
+  };
+
+  /* ---------- entry: WebGL scene when available, software fallback ---------- */
+  R.frame = function(state){
+    if(R.glRender && R.glReady){
+      // camera constants used by the 2D overlay pass (project/zbuf)
+      camX = state.cam.x; camY = state.cam.y; camA = state.cam.a;
+      camH = 0.55; camPitch = state.cam.pitch || 0;
+      dirX = Math.cos(camA); dirY = Math.sin(camA);
+      const pl = Math.tan(FOV/2);
+      planeX = -dirY*pl; planeY = dirX*pl;
+      projPlane = (W/2)/Math.tan(FOV/2);
+      horizon = Math.round(H*0.5 + camPitch + (state.cam.shakeY||0));
+      computeZbuf(state.map || (LS.C && {w:LS.C.w,h:LS.C.h,grid:LS.C.grid}));
+      R.glRender(state);
+      R._display(state, R.glCanvas);
+    } else {
+      R._swFrame(state);
+    }
+  };
+
+  /* ---------- wall-only DDA zbuffer for overlay occlusion ---------- */
+  function computeZbuf(map){
+    const mw=map.w, mh=map.h, grid=map.grid, posX=camX, posY=camY;
+    for(let x=0;x<W;x++){
+      const camXp = 2*x/W - 1;
+      const rdx = dirX + planeX*camXp, rdy = dirY + planeY*camXp;
+      let mapX = posX|0, mapY = posY|0;
+      const ddx = rdx===0?1e30:Math.abs(1/rdx), ddy = rdy===0?1e30:Math.abs(1/rdy);
+      let stepX, stepY, sideDistX, sideDistY;
+      if(rdx<0){stepX=-1; sideDistX=(posX-mapX)*ddx;} else {stepX=1; sideDistX=(mapX+1-posX)*ddx;}
+      if(rdy<0){stepY=-1; sideDistY=(posY-mapY)*ddy;} else {stepY=1; sideDistY=(mapY+1-posY)*ddy;}
+      let side=0, guard=0;
+      while(guard++<128){
+        if(sideDistX<sideDistY){ sideDistX+=ddx; mapX+=stepX; side=0; }
+        else { sideDistY+=ddy; mapY+=stepY; side=1; }
+        if(mapX<0||mapY<0||mapX>=mw||mapY>=mh) break;
+        if(grid[mapY*mw+mapX]>0) break;
+      }
+      let perp = side===0 ? (sideDistX-ddx) : (sideDistY-ddy);
+      zbuf[x] = Math.max(0.02, perp);
+    }
+  }
 
   /* ---------- projection for overlays ---------- */
   R.project = function(x,y,z){
@@ -418,6 +733,55 @@
     return sp;
   }
 
+  /* ---------- persistent floor decals (blood, scorch) ---------- */
+  R._drawGround = function(state){
+    const dec = state.decals; if(!dec || !dec.length) return;
+    const c = dctx;
+    for(let i=0;i<dec.length;i++){
+      const d = dec[i];
+      const p = R.projectFloor(d.x, d.y);
+      if(!p.vis || p.dist>18) continue;
+      const rx = d.r*p.scale*(dispW/W);
+      if(rx<2) continue;
+      const py = R.projectFloor(d.x, d.y+0.01);
+      const ry = Math.max(2, Math.abs(py.sy - p.sy)*d.r*100*0.42 + rx*0.25);
+      const fade = d.fade===undefined?1:Math.max(0, 1 - d.t/(d.fade||30));
+      c.save();
+      c.translate(p.sx, p.sy);
+      const grd = c.createRadialGradient(0,0,rx*0.15,0,0,rx);
+      grd.addColorStop(0, d.color || 'rgba(70,8,12,'+(0.72*fade)+')');
+      grd.addColorStop(0.7, d.color2 || 'rgba(40,4,8,'+(0.42*fade)+')');
+      grd.addColorStop(1,'rgba(0,0,0,0)');
+      c.fillStyle = grd;
+      c.beginPath(); c.ellipse(0,0,rx,ry,0,0,6.2832); c.fill();
+      c.restore();
+    }
+  };
+
+  /* ---------- melee slash arcs ---------- */
+  R._drawSlashes = function(state){
+    const sl = state.slashes; if(!sl || !sl.length) return;
+    const c = dctx;
+    c.save(); c.globalCompositeOperation='lighter';
+    for(let i=0;i<sl.length;i++){
+      const s = sl[i];
+      const p = R.project(s.x, s.y, s.z);
+      if(p.dist<=0.35 || (!p.vis && p.dist>0.7)) continue;
+      const k = Math.min(1, s.t/s.dur);
+      const img = R.SLASH(s.color||'cyan');
+      let size = (s.size||1.1)*p.scale*(0.8 + k*0.5);
+      const maxSize = Math.max(dispW, dispH)*0.85;
+      if(size > maxSize) size = maxSize;
+      c.save();
+      c.translate(p.sx, p.sy);
+      c.rotate(s.ang||0);
+      c.globalAlpha = (1-k)*(1-k)*0.75;
+      c.drawImage(img, -size, -size, size*2, size*2);
+      c.restore();
+    }
+    c.restore();
+  };
+
   /* ---------- glows & ground FX ---------- */
   R._drawGlows = function(state){
     const c = dctx;
@@ -429,11 +793,17 @@
         const p = R.project(L.x,L.y,L.z||0.72);
         if(!p.vis) continue;
         const fl = 0.86 + 0.14*Math.sin(state.time*(3+i)*1.7 + i);
-        const rad = L.r*p.scale*1.05*fl;
+        const rad = (L.r||1.3)*p.scale*1.05*fl;
         if(rad<3) continue;
+        let c0 = L.c0, c1 = L.c1;
+        if(!c0 && L.col){
+          const k = Math.min(1, (L.int||1)*0.82);
+          c0 = 'rgba('+((L.col[0]*255*k)|0)+','+((L.col[1]*255*k)|0)+','+((L.col[2]*255*k)|0)+',0.62)';
+          c1 = 'rgba('+((L.col[0]*170*k)|0)+','+((L.col[1]*120*k)|0)+','+((L.col[2]*90*k)|0)+',0.22)';
+        }
         const g = c.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,rad);
-        g.addColorStop(0, L.c0 || 'rgba(255,168,80,0.55)');
-        g.addColorStop(0.35, L.c1 || 'rgba(255,110,40,0.22)');
+        g.addColorStop(0, c0 || 'rgba(255,168,80,0.55)');
+        g.addColorStop(0.35, c1 || 'rgba(255,110,40,0.22)');
         g.addColorStop(1,'rgba(0,0,0,0)');
         c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=fl;
         c.fillStyle=g; c.beginPath(); c.arc(p.sx,p.sy,rad,0,6.2832); c.fill(); c.restore();
@@ -478,7 +848,8 @@
         const p = R.project(g.x,g.y,g.z);
         if(p.dist<=0.1) continue;
         if(!p.vis && p.dist>0.6) continue;
-        const rad = Math.max(2, g.r*p.scale*1.6);
+        let rad = Math.max(2, g.r*p.scale*1.6);
+        if(rad > Math.max(dispW,dispH)*0.42) rad = Math.max(dispW,dispH)*0.42;
         if(g.trail){
           // streak along velocity
           const p2 = R.project(g.x-g.vx*0.09, g.y-g.vy*0.09, g.z);

@@ -55,7 +55,7 @@
     MAP_ROWS, MW,
     grid:null, w:0, h:0, player:null,
     enemies:[], shadows:[], corpses:[], projectiles:[], particles:[], groundFx:[], pickups:[],
-    lights:[], dust:[], toast:[], banner:null,
+    lights:[], dust:[], toast:[], banner:null, decals:[], slashes:[],
     stats:null, time:0, nextId:1, shake:0, hitFlash:0, ambient:1, tintR:1,tintG:1,tintB:1,
     boss:null, bossIntro:0, director:{ stage:0, timer:0, waveDone:false },
     qual:{dust:220, partK:1},
@@ -80,18 +80,51 @@
     }
     C.rows = rows;
     // lights (torches on walls + boss crystals)
-    C.lights = [
-      {x:2.5,y:1.0,z:0.75,r:1.5},{x:29.5,y:1.0,z:0.75,r:1.5},
-      {x:2.5,y:6.9,z:0.75,r:1.4},{x:29.5,y:6.9,z:0.75,r:1.4},
-      {x:8.5,y:12.1,z:0.75,r:1.4},{x:23.5,y:12.1,z:0.75,r:1.4},
-      {x:2.2,y:16.9,z:0.75,r:1.4},{x:29.8,y:16.9,z:0.75,r:1.4},
-      {x:2.5,y:22.9,z:0.8,r:1.5},{x:29.5,y:22.9,z:0.8,r:1.5},
-      {x:12.5,y:7.9,z:0.7,r:1.3},{x:19.5,y:7.9,z:0.7,r:1.3},
-      {x:16.0,y:1.4,z:2.0,r:4.2,c0:'rgba(110,170,255,.42)',c1:'rgba(60,80,230,.16)'},
-      {x:9.5,y:1.4,z:2.0,r:3.6,c0:'rgba(140,100,255,.38)',c1:'rgba(90,40,220,.14)'},
-      {x:22.0,y:1.4,z:2.0,r:3.6,c0:'rgba(255,90,90,.30)',c1:'rgba(200,40,60,.12)'},
-      {x:16.0,y:6.2,z:1.2,r:2.6,c0:'rgba(120,150,255,.22)',c1:'rgba(60,70,180,.08)'}
-    ];
+    // ---- torches mounted on wall faces that open onto walkable floor
+    const torchSpots = [];
+    for(let y=1;y<C.h-1;y++){
+      for(let x=1;x<C.w-1;x++){
+        if(!C.grid[y*C.w+x]) continue;
+        for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const nx=x+dx, ny=y+dy;
+          if(C.grid[ny*C.w+nx]) continue;
+          const nx2=x+dx*2, ny2=y+dy*2;
+          if(nx2<0||ny2<0||nx2>=C.w||ny2>=C.h||C.grid[ny2*C.w+nx2]) continue;
+          torchSpots.push({x:x+0.5+dx*0.60, y:y+0.5+dy*0.60, wx:x+dx, wy:y+dy});
+          break;
+        }
+      }
+    }
+    torchSpots.sort((a,b)=> (a.x*7+a.y*13)%11 - (b.x*7+b.y*13)%11);
+    const chosen = [];
+    for(const t of torchSpots){
+      if(chosen.length>=16) break;
+      if(chosen.some(c=>Math.hypot(c.x-t.x, c.y-t.y) < 3.6)) continue;
+      chosen.push(t);
+    }
+    const TORCH_COL = [1.0,0.60,0.28];
+    C.lights = chosen.map(t=>({x:t.x, y:t.y, z:0.88, r:1.3, col:TORCH_COL.slice(), int:1.55, rad:3.9, torch:true}));
+
+    // ---- braziers (floor) with stronger fire light
+    C.props = [];
+    const braziers = [[10.7,13.3],[21.3,13.3],[12.2,8.6],[19.8,8.6],[16.0,10.2],[12.6,17.3],[19.4,17.3],[6.5,5.5],[25.5,5.5]];
+    for(const [bx,by] of braziers){
+      if(C.solidCircle(bx,by,0.35)) continue;
+      C.props.push({kind:'brazier', x:bx, y:by});
+      C.lights.push({x:bx, y:by, z:1.0, r:1.9, col:[1.0,0.52,0.20], int:1.9, rad:4.6, torch:false});
+    }
+    // ---- arena crystals (cool light)
+    C.lights.push(
+      {x:16.0,y:1.4,z:2.0,r:3.4,col:[0.42,0.66,1.0],int:1.5,rad:5.0,c0:'rgba(110,170,255,.42)',c1:'rgba(60,80,230,.16)'},
+      {x:9.5,y:1.4,z:2.0,r:3.0,col:[0.62,0.42,1.0],int:1.3,rad:4.6,c0:'rgba(140,100,255,.38)',c1:'rgba(90,40,220,.14)'},
+      {x:22.0,y:1.4,z:2.0,r:3.0,col:[1.0,0.32,0.32],int:1.2,rad:4.4,c0:'rgba(255,90,90,.30)',c1:'rgba(200,40,60,.12)'}
+    );
+    // ---- drifting mist puffs (soft volumetric layer near the floor)
+    for(let i=0;i<16;i++){
+      const px=1.5+Math.random()*(C.w-3), py=1.5+Math.random()*(C.h-3);
+      if(C.solidCircle(px,py,0.4)){ i--; continue; }
+      C.props.push({kind:'puff', x:px, y:py, ph:Math.random()*6.28, sp:0.25+Math.random()*0.35});
+    }
     // dust motes
     C.dust = [];
     for(let i=0;i<220;i++){
@@ -157,7 +190,8 @@
       state:'idle', cd:0.4+Math.random()*0.8, windup:0, target:null, retarget:0,
       flash:0, dead:false, deadT:0, extracted:false, rot:0, anim:Math.random()*6,
       lunge:0, aggroT:0, strafe:Math.random()<0.5?1:-1, alertT:0, spawnT:0.5,
-      phase:1, atk:null, boss:!!cfg.boss, isShadow:false, yaw:0, summoned:false
+      phase:1, atk:null, boss:!!cfg.boss, isShadow:false, yaw:0, summoned:false,
+      movePhase:Math.random()*6.28, moveAmt:0, windupK:0, hurtT:0, knockX:0, knockY:0, fallDir:1
     };
     if(opts) Object.assign(e, opts);
     return e;
@@ -168,7 +202,8 @@
       id:C.nextId++, kind:'shadow', type, cfg, x, y, hp:cfg.shadowHp, maxHp:cfg.shadowHp,
       state:'follow', cd:0.2, target:null, retarget:0, flash:0, dead:false,
       rot:0, anim:Math.random()*6, slot:0, radius:cfg.radius*0.92,
-      spawnT:0.6, mode:'follow', yaw:0, isShadow:true, lunge:0, atk:null, windup:0
+      spawnT:0.6, mode:'follow', yaw:0, isShadow:true, lunge:0, atk:null, windup:0,
+      movePhase:Math.random()*6.28, moveAmt:0, hurtT:0, knockX:0, knockY:0
     };
     return e;
   };
@@ -185,10 +220,18 @@
   /* ---------- particles / effects ---------- */
   C.burst = function(x,y,z,n,color,spd){
     n = Math.max(2, Math.round(n * (C.qual.partK||1)));
+    if(C.particles.length > 260) n = Math.min(n, 4);
     for(let i=0;i<n;i++){
       const a=Math.random()*6.2832, s=(0.3+Math.random())*(spd||1);
       C.particles.push({x,y,z,vx:Math.cos(a)*s*0.6, vy:Math.sin(a)*s*0.6, vz:0.5+Math.random()*1.6*s, life:0.5+Math.random()*0.6, t:0, color, r:0.035+Math.random()*0.03, g:1.2});
     }
+  };
+  C.slash = function(x,y,z,ang,color,size){
+    C.slashes.push({x,y,z:z||0.62,ang:ang||0,t:0,dur:0.26,color:color||'cyan',size:size||1.05});
+  };
+  C.decal = function(x,y,r,color,color2,fade){
+    C.decals.push({x,y,r:r||0.55,color:color,color2:color2,t:0,fade:fade||30});
+    if(C.decals.length>26) C.decals.shift();
   };
   C.ring = function(x,y,r,dur,color,kind){
     C.groundFx.push({x,y,r,t:0,dur:dur||0.9,color:color||'rgba(255,90,70,.9)',kind:kind||'tele'});
@@ -206,7 +249,7 @@
   C.resetRun = function(){
     C.player = C.newPlayer();
     C.enemies = []; C.shadows = []; C.corpses = []; C.projectiles = []; C.particles = [];
-    C.groundFx = []; C.pickups = []; C.time = 0; C.shake = 0; C.hitFlash = 0;
+    C.groundFx = []; C.pickups = []; C.time = 0; C.shake = 0; C.hitFlash = 0; C.decals = []; C.slashes = [];
     C.boss = null; C.bossIntro = 0; C.ambient = 1; C.tintR=1; C.tintG=1; C.tintB=1;
     if(C.director){ C.director.stage = 0; C.director.timer = 0; C.director.objective = ''; }
     else C.director = {stage:0, timer:0, objective:''};
@@ -236,9 +279,22 @@
     if(e.isShadow) e.flash=0.2;
     if(hx!==undefined) C.burst(hx,hy,hz||0.6, crit?6:3, e.isShadow?'#7fe6ff':(crit?'#ffd24a':'#ff5a5a'), crit?1.4:0.9);
     if(C.audio) C.audio.hit(crit);
+    // reaction: knockback away from the hit + flinch
+    if(src==='player' && C.player){
+      const kx = e.x - C.player.x, ky = e.y - C.player.y, kd = Math.hypot(kx,ky)||1;
+      const kn = e.boss?0.03:(e.cfg.key==='heavy'?0.14:0.3);
+      e.knockX += kx/kd*kn; e.knockY += ky/kd*kn;
+    }
+    e.hurtT = e.boss?0.06:0.17;
     if(e.hp<=0){
       if(e.isShadow){ C.killShadow(e); return; }
       e.dead = true; e.deadT = 0; e.hp = 0; e.rot = Math.random()*6.28;
+      e.fallDir = Math.random()<0.5?-1:1;
+      // gore decal + dark smoke/ember burst
+      const br = 0.42 + (e.cfg.radius||0.3)*0.9 + (e.boss?1.6:0);
+      C.decal(e.x, e.y, br, 'rgba(74,8,14,.78)', 'rgba(36,4,8,.5)', 40);
+      C.burst(e.x, e.y, 0.55, e.boss?46:14, '#3a1a2a', 1.3);
+      C.burst(e.x, e.y, 0.5, e.boss?30:8, e.boss?'#ff7a3a':'#ff5a4a', 1.9);
       C.stats.kills++;
       C.player.energy = Math.min(C.player.maxEnergy, C.player.energy + (e.cfg.key==='boss'?0:8));
       if(e.cfg.key!=='boss'){
@@ -272,6 +328,7 @@
     const p = C.player;
     if(p.dead || p.invuln>0) return;
     p.hp -= dmg; C.stats.damageTaken += dmg;
+    p.hitDir = fromX===undefined? null : Math.atan2((fromY||p.y)-p.y, (fromX||p.x)-p.x);
     C.hitFlash = 1; C.shake = Math.min(1, C.shake + 0.35);
     p.hurtT = 0.5; p.invuln = 0.15;
     if(C.ui) C.ui.damageFlash(dmg);

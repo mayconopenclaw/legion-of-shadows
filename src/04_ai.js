@@ -94,6 +94,14 @@
       e.anim += dt;
       e.lunge = Math.max(0, e.lunge - dt*3.5);
       if(e.spawnT>0){ e.spawnT=maxDec(e.spawnT,dt); }
+      if(e.hurtT>0) e.hurtT = Math.max(0, e.hurtT - dt);
+      if(e.windupK>0 && !e.pendingHit) e.windupK = Math.max(0, e.windupK - dt*5);
+      if(e.knockX || e.knockY){
+        C.moveEntity(e, e.knockX*dt*9, e.knockY*dt*9, e.cfg.radius);
+        e.knockX *= Math.exp(-dt*14); e.knockY *= Math.exp(-dt*14);
+        if(Math.abs(e.knockX)<0.008 && Math.abs(e.knockY)<0.008){ e.knockX=0; e.knockY=0; }
+      }
+      const prevX = e.x, prevY = e.y;
 
       const distP = Math.hypot(p.x-e.x, p.y-e.y);
 
@@ -155,6 +163,7 @@
                 } else {
                   e.pendingHit = {t:0.22, tgt:tgt, dmg:e.cfg.dmg, r:1.35, cx:e.x, cy:e.y};
                 }
+                e.windupK = 1;
                 if(C.audio) C.audio.demonAttack();
               }
             }
@@ -181,10 +190,23 @@
               if(dd < ph.r){ hitTarget(e, t, ph.dmg*(t===C.player?1:0.8)); }
             }
             C.burst(ph.cx, ph.cy, 0.15, 8, '#ff9a5a', 1.1);
+            C.slash(e.x + Math.cos(e.yaw)*0.55, e.y + Math.sin(e.yaw)*0.55, 0.66, (Math.random()-0.5)*0.5,
+                    e.cfg.slam?'orange':'red', e.cfg.slam?1.5:0.95);
+            if(e.cfg.slam) C.ring(ph.cx, ph.cy, ph.r*1.15, 0.35, 'rgba(255,140,80,.75)', 'tele');
+            e.windupK = 0; e.lunge = 0.4;
             if(C.audio) C.audio.impact();
             e.pendingHit = null;
           }
         }
+      }
+      // stride animation from real displacement (only when not dead)
+      const moved = Math.hypot(e.x-prevX, e.y-prevY);
+      if(moved>0.0005){
+        e.movePhase += moved*12.5;
+        const want = Math.min(1, (moved/Math.max(dt,0.001)) / Math.max(0.3, e.cfg.speed*0.82));
+        e.moveAmt += (want - e.moveAmt) * Math.min(1, dt*10);
+      } else {
+        e.moveAmt += (0 - e.moveAmt) * Math.min(1, dt*8);
       }
     }
     // cleanup timeline for corpses handled in C.updateCorpses
@@ -203,6 +225,7 @@
       s.anim += dt;
       s.lunge = Math.max(0, s.lunge - dt*3.5);
       s.spawnT = Math.max(0, s.spawnT - dt);
+      const sprevX = s.x, sprevY = s.y;
 
       const distP = Math.hypot(s.x-p.x, s.y-p.y);
       const aggroR = mode==='attack'?18:(mode==='regroup'?2.6:8.0);
@@ -257,6 +280,7 @@
             s.cd = s.cfg.shadowCd; s.lunge=1;
             C.damageEnemy(e, s.cfg.shadowDmg, false, e.x + (Math.random()-0.5)*0.4, e.y+(Math.random()-0.5)*0.4, 0.65, 'shadow');
             C.burst((s.x+e.x)/2, (s.y+e.y)/2, 0.6, 6, '#8ff0ff', 1.3);
+            C.slash(s.x + Math.cos(s.yaw)*0.5, s.y + Math.sin(s.yaw)*0.5, 0.62, (Math.random()-0.5)*0.6, 'cyan', 0.9);
             if(C.audio) C.audio.shadowHit();
           }
         }
@@ -280,6 +304,13 @@
       if(ml>0.01){
         C.moveEntity(s, moveX/ml*spd*dt, moveY/ml*spd*dt, s.cfg.radius*0.85);
       }
+      // stride animation
+      const smoved = Math.hypot(s.x-sprevX, s.y-sprevY);
+      if(smoved>0.0005){
+        s.movePhase += smoved*12.0;
+        const want = Math.min(1, (smoved/Math.max(dt,0.001)) / Math.max(0.3, s.cfg.shadowSpeed*0.8));
+        s.moveAmt += (want - s.moveAmt) * Math.min(1, dt*10);
+      } else s.moveAmt += (0 - s.moveAmt) * Math.min(1, dt*8);
       // shadow takes damage from hazards handled elsewhere
       // avoid shadows getting stuck inside walls
       if(C.solidCircle(s.x,s.y,s.cfg.radius*0.6)){
@@ -372,7 +403,8 @@
     if(wantPhase > e.phase){
       e.phase = wantPhase;
       e.cd = 1.5; e.atk = null; e.windup = 0;
-      C.shake = 1; C.burst(e.x,e.y,1.0,40, wantPhase===3?'#ff3a6a':'#ff7a3c', 2.2);
+      C.shake = 1; e.roarT = 1.1; e.windupK = 1;
+      C.burst(e.x,e.y,1.0,40, wantPhase===3?'#ff3a6a':'#ff7a3c', 2.2);
       C.ring(e.x,e.y, 7.2, 1.0, 'rgba(255,90,60,.9)');
       C.showBanner(wantPhase===2?'FÚRIA':'DESESPERO', 'COLOSSO DO ABISMO');
       C.toast('O Colosso está furioso!', 'warn');
@@ -384,9 +416,20 @@
       }
     }
     const dx0 = p.x-e.x, dy0 = p.y-e.y, d0 = Math.hypot(dx0,dy0) || 1;
+    const bprevX = e.x, bprevY = e.y;
     e.yaw = Math.atan2(dy0,dx0);
     e.cd = Math.max(0, e.cd - dt);
     e.lunge = Math.max(0, e.lunge - dt*2);
+    if(e.roarT>0) e.roarT = Math.max(0, e.roarT - dt);
+    if(e.flash>0) e.flash = Math.max(0, e.flash - dt);
+    if(e.atk && e.atk.kind!=='charge'){
+      const a = e.atk;
+      e.windupK = a.t < a.hitT ? Math.min(1, 0.35 + 0.65*(a.t/a.hitT)) : Math.max(0, 1 - (a.t-a.hitT)*6);
+    } else if(!e.atk && e.roarT<=0) e.windupK = Math.max(0, e.windupK - dt*4);
+    // stride
+    const bmoved = Math.hypot(e.x-bprevX, e.y-bprevY);
+    if(bmoved>0.0005){ e.movePhase += bmoved*6.5; e.moveAmt += (Math.min(1, bmoved/Math.max(dt,0.001)/(e.cfg.speed*0.85))-e.moveAmt)*Math.min(1,dt*8); }
+    else e.moveAmt += (0-e.moveAmt)*Math.min(1,dt*6);
 
     // ongoing attack (telegraph then effect)
     if(e.atk){
@@ -402,6 +445,8 @@
             if(dd < a.r){ C.damagePlayerOrShadow(t, a.dmg, e); }
           }
           C.burst(e.x+dx0*1.6, e.y+dy0*1.6, 1.0, 26, '#ff8a4a', 2.0);
+          C.slash(e.x+dx0*1.9, e.y+dy0*1.9, 1.2, -0.7, 'orange', 2.1);
+          C.slash(e.x+dx0*1.4, e.y+dy0*1.4, 0.9, 0.5, 'red', 1.6);
           C.shake = Math.min(1, C.shake+0.5);
           if(C.audio) C.audio.bossSlam();
         } else if(a.kind==='slam'){
@@ -411,6 +456,7 @@
             if(Math.hypot(t.x-a.cx,t.y-a.cy) < a.r) C.damagePlayerOrShadow(t, a.dmg, e);
           }
           C.burst(a.cx,a.cy,0.4,40,'#ff6a3a',2.4);
+          C.ring(a.cx, a.cy, a.r, 0.4, 'rgba(255,160,90,.85)', 'tele');
           C.shake = 1; if(C.audio) C.audio.bossSlam();
         } else if(a.kind==='eruption'){
           const targets = [p].concat(C.shadows);
@@ -658,84 +704,172 @@
 
   /* ---------- frame state for renderer ---------- */
   C.buildFrameState = function(){
-    const p = C.player;
+    const p = C.player, T = C.time;
     const cam = {
       x:p.x, y:p.y, a:p.a, pitch:(p.pitch||0)*((LS.R.H)||320),
       shakeY: (Math.random()-0.5)*C.shake*22*((LS.R.H)/320)
     };
     const sprites = [];
-    // corpses first (drawn behind)
+
+    // ---- corpses: fall over, then lie in place (still extractable)
     for(const c of C.corpses){
-      sprites.push({tex: LS.A.get(c.cfg.sprite), x:c.x, y:c.y, z0:0.0, z1:0.34, rot:1.57, flash:c.flash,
-        light:0.5 + (c.extracted?0:0.05*Math.sin(C.time*4+c.id)), alpha:1, wscale:1.05, shadowA:0.9});
+      const h = c.cfg.height, dir = c.fallDir||1;
+      const tex = LS.A.get(c.cfg.sprite);
+      if(c.deadT < 0.5){
+        const k = Math.min(1, c.deadT/0.5);
+        sprites.push({tex, x:c.x, y:c.y, z0:0, z1:h, rot: dir*(k*k)*1.5, flash:0,
+          light:0.85, rMul:0.86, gMul:0.82, bMul:0.86, alpha:1, wscale:1, shadowA:0.95});
+      } else {
+        sprites.push({tex, x:c.x, y:c.y, z0:0, z1:h*0.98, rot: dir*1.5, flash:0,
+          light:0.5 + (c.extracted?0:0.05*Math.sin(T*4+c.id)), rMul:0.82, gMul:0.76, bMul:0.84,
+          alpha:1, wscale:1, shadowA:1});
+      }
     }
-    // enemies
+
+    // ---- wall torches (animated flame billboards)
+    const FL = (LS.R && LS.R.FLAME) ? LS.R.FLAME() : null;
+    if(FL && C.lights){
+      for(let i=0;i<C.lights.length;i++){
+        const L = C.lights[i];
+        if(!L.torch) continue;
+        const fl = 1 + 0.08*Math.sin(T*11 + i*2.1) + 0.05*Math.sin(T*17.3 + i*1.3);
+        sprites.push({tex:FL, x:L.x, y:L.y, z0:(L.z||0.86)-0.2, z1:(L.z||0.86)+0.42*fl, light:2.1, alpha:0.97, wscale:1.0});
+      }
+    }
+
+    // ---- set dressing: braziers + drifting mist
+    const PR = (LS.R && LS.R.PROPS) ? LS.R.PROPS() : null;
+    if(PR && C.props){
+      const puffMax = (C.qual && C.qual.partK<1) ? 0.5 : 1;
+      let puffs=0;
+      for(const pr of C.props){
+        if(pr.kind==='brazier'){
+          const fl = 1 + 0.07*Math.sin(T*12 + pr.x*3) + 0.05*Math.sin(T*21 + pr.y*2);
+          sprites.push({tex:PR.brazier, x:pr.x, y:pr.y, z0:0, z1:0.98*fl, light:1.9, alpha:0.97, wscale:1.0, shadowR:0.6, shadowA:0.8});
+        } else if(pr.kind==='puff'){
+          if(((puffs++)*puffMax|0) % 1 !== 0) continue;
+          sprites.push({tex:PR.puff, x:pr.x + Math.sin(T*pr.sp + pr.ph)*0.6, y:pr.y + Math.cos(T*pr.sp*0.7 + pr.ph)*0.4,
+                        z0:0.02, z1:0.6, light:1.0, alpha:0.8, wscale:2.0, minDist:2.2});
+        }
+      }
+    }
+
+    // ---- hostiles
     for(const e of C.enemies){
       if(e.dead) continue;
       const h = e.cfg.height;
-      const bob = e.boss ? 0 : Math.abs(Math.sin(e.anim*7))*0.02;
-      const lunge = e.lunge*0.12;
+      const walk = e.moveAmt||0, ph = e.movePhase||0;
+      const wind = e.windupK||0, lunge = e.lunge||0;
+      const rel = Math.atan2(p.y-e.y, p.x-e.x) - (e.yaw||0);
+      const mirror = Math.sin(rel) > 0.12;
+      let rot = 0.055*walk*Math.sin(ph) - 0.16*wind + 0.27*lunge;
+      if(e.hurtT>0) rot -= (e.hurtT/0.17)*0.14;
+      let legShift = 0.085*walk*Math.sin(ph);
+      let bob = Math.abs(Math.sin(ph))*0.045*walk;
+      let z0 = bob*0.35, z1 = h, alpha = 1;
+      if(e.spawnT>0){
+        const k = Math.min(1, 1 - e.spawnT/0.5);
+        z0 = 0; z1 = h*(0.5 + 0.5*k); alpha = Math.max(0.12, k); rot += -0.25*(1-k);
+      }
+      if(e.boss){
+        const sway = 0.02*Math.sin(T*1.15) + 0.012*Math.sin(T*2.7);
+        rot = sway + 0.055*walk*Math.sin(ph) - 0.07*wind + 0.24*lunge;
+        if(e.roarT>0) rot += 0.045*Math.sin(T*46);
+        z0 = 0; z1 = h + 0.03*Math.sin(T*1.5) + (e.roarT>0? 0.1*Math.sin(Math.min(1,e.roarT/1.1)*3.1416):0);
+        alpha = 1;
+      }
       sprites.push({
-        tex: LS.A.get(e.cfg.sprite),
-        x: e.x, y: e.y, z0:(e.z0||0)+bob, z1:(e.z0||0)+h+bob, wscale: e.boss? 1.18 : 1.0,
-        flash: e.flash>0? Math.min(0.5, e.flash*3.4):0,
-        light: e.boss? 1.08 : 0.72, rMul:0.88, gMul:0.92, bMul:1.02,
-        alpha:1
+        tex: LS.A.get(e.cfg.sprite), x:e.x, y:e.y, z0:z0+(e.z0||0), z1:z1+(e.z0||0),
+        rot, mirror, legShift, wscale: e.boss? 1.2 : 1.0,
+        flash: e.flash>0? Math.min(0.45, e.flash*2.6):0,
+        light: e.boss? 1.06 : 0.78, rMul:0.9, gMul:0.93, bMul:1.0,
+        alpha, shadowR: e.boss?1.6:1, shadowA:0.92
       });
     }
-    // shadows
+
+    // ---- legion (shadow allies)
     for(const s of C.shadows){
       const h = s.cfg.height;
-      const bob = Math.abs(Math.sin(s.anim*6))*0.02;
+      const walk = s.moveAmt||0, ph = s.movePhase||0;
+      const bob = Math.abs(Math.sin(ph))*0.045*walk + 0.015*Math.sin(s.anim*3.2);
+      const rel = Math.atan2(p.y-s.y, p.x-s.x) - (s.yaw||0);
+      const mirror = Math.sin(rel) > 0.12;
+      const rot = 0.06*walk*Math.sin(ph) - 0.14*(s.windupK||0) + 0.25*(s.lunge||0);
       sprites.push({
-        tex: LS.A.getShadow(s.cfg.sprite),
-        x: s.x, y: s.y, z0: bob, z1: h+bob, flash: s.flash>0?Math.min(0.6,s.flash*3):0,
-        light: 1.22, wscale: 1.0, alpha: s.spawnT>0? Math.max(0.2, 1-s.spawnT/0.6): 0.96
+        tex: LS.A.getShadow(s.cfg.sprite), x:s.x, y:s.y, z0:0.02+bob*0.3, z1:h+bob,
+        rot, mirror, legShift:0.08*walk*Math.sin(ph),
+        flash: s.flash>0? Math.min(0.55, s.flash*2.8):0,
+        light: 1.08, wscale: 1.0, alpha: s.spawnT>0? Math.max(0.15, 1-s.spawnT/0.6): 0.95,
+        shadowR:0.85, shadowA:0.8
       });
     }
-    // ground fx & rings
+
+    // ---- ground rings
     const groundFx = C.groundFx.slice();
     for(const c of C.corpses){
       if(c.extracted) continue;
-      groundFx.push({x:c.x, y:c.y, r:0.85, t:0.5, dur:1, color:'rgba(110,215,255,.75)', kind:'ring'});
+      groundFx.push({x:c.x, y:c.y, r:0.85, t:0.5, dur:1, color: c.deadT<0.5? 'rgba(110,215,255,.25)':'rgba(110,215,255,.75)', kind:'ring'});
     }
     for(const s of C.shadows){
-      groundFx.push({x:s.x, y:s.y, r:0.55, t:0.5, dur:1, color:'rgba(90,210,255,.5)', kind:'ring'});
+      groundFx.push({x:s.x, y:s.y, r:0.6, t:0.5, dur:1, color:'rgba(90,210,255,.5)', kind:'ring'});
     }
     for(const k of C.pickups){
-      groundFx.push({x:k.x, y:k.y, r:0.35, t:0.5, dur:1, color: k.kind==='health'?'rgba(255,90,100,.8)':'rgba(255,200,120,.8)', kind:'ring'});
+      groundFx.push({x:k.x, y:k.y, r:0.38, t:0.5, dur:1, color: k.kind==='health'?'rgba(255,90,100,.8)':'rgba(255,200,120,.8)', kind:'ring'});
     }
-    // glows (projectiles, particles, pickups, extraction)
+
+    // ---- additive glows
     const glows = [];
     for(const b of C.projectiles){
       glows.push({x:b.x, y:b.y, z:b.z, r:b.r, color:b.color, vx:b.vx, vy:b.vy, trail:true});
     }
-    for(const pt of C.particles){
+    for(let i=0;i<C.particles.length;i++){
+      const pt = C.particles[i];
       const k = 1 - pt.t/pt.life;
-      glows.push({x:pt.x, y:pt.y, z:pt.z, r:pt.r*1.15, color:pt.color, a:k*0.9, core:0.22});
+      glows.push({x:pt.x, y:pt.y, z:pt.z, r:pt.r*1.05, color:pt.color, a:k*k*0.7, core:0.14});
     }
     for(const k of C.pickups){
-      glows.push({x:k.x, y:k.y, z:0.28+0.1*Math.sin(C.time*4+k.x), r:0.13, color: k.kind==='health'?'#ff4a5a':'#ffb060', a:0.9});
+      glows.push({x:k.x, y:k.y, z:0.28+0.1*Math.sin(T*4+k.x), r:0.13, color: k.kind==='health'?'#ff4a5a':'#ffb060', a:0.9});
     }
     if(p.channel && p.channel.target){
       const t = p.channel.target;
       glows.push({x:t.x, y:t.y, z:0.25+0.5*p.channel.t, r:0.3, color:'#8ff0ff', a:1});
+    }
+    // torch ember glow
+    for(let i=0;i<C.lights.length;i++){
+      const L = C.lights[i];
+      if(!L.torch) continue;
+      const fl = 0.75 + 0.25*Math.sin(T*9 + i*2.1);
+      glows.push({x:L.x, y:L.y, z:(L.z||0.86)+0.12, r:0.16, color:'#ffb45a', a:0.55*fl, core:0.9});
     }
     if(C.boss && !C.boss.dead && C.bossIntro<=0){
       const bc = C.boss.phase===3?'#ff4a7a':(C.boss.phase===2?'#ff7a3c':'#8f5cff');
       glows.push({x:C.boss.x, y:C.boss.y, z:1.15, r:2.0, color:bc, a:0.22});
       glows.push({x:C.boss.x, y:C.boss.y, z:1.35, r:0.55, color:bc, a:0.42});
     }
+
+    // ---- dust motes
     const dcap = (C.qual && C.qual.dust) ? Math.min(C.qual.dust, C.dust.length) : C.dust.length;
     const dust = [];
-    for(let i=0;i<dcap;i++){ const d = C.dust[i]; dust.push({x:d.x + Math.sin(C.time*d.sp + d.ph)*0.35, y:d.y+Math.cos(C.time*d.sp*0.7+d.ph)*0.35, z:d.z + Math.sin(C.time*0.5+d.ph)*0.12, ph:C.time*1.7*d.sp + d.ph, a:d.a, color:d.color}); }
-    const weapon = {recoil:p.recoil, reload: p.reloading? Math.min(1,p.reloadT/1.5):0, muzzle:p.muzzle, sway:Math.sin((p.walkT||0)*2)*0.35*p.bob, ads:p.ads};
-    // tint by boss phase
+    for(let i=0;i<dcap;i++){
+      const d = C.dust[i];
+      dust.push({x:d.x + Math.sin(T*d.sp + d.ph)*0.35, y:d.y+Math.cos(T*d.sp*0.7+d.ph)*0.35,
+                 z:d.z + Math.sin(T*0.5+d.ph)*0.12, ph:T*1.7*d.sp + d.ph, a:d.a, color:d.color});
+    }
+
+    const weapon = {recoil:p.recoil, reload: p.reloading? Math.min(1,p.reloadT/1.5):0, muzzle:p.muzzle,
+                    sway:Math.sin((p.walkT||0)*2)*0.35*p.bob, ads:p.ads};
+    // muzzle flash lights the scene
+    let flash = null;
+    if(p.muzzle>0.02){
+      flash = {x:p.x + Math.cos(p.a)*0.62, y:p.y + Math.sin(p.a)*0.62, col:[0.55,0.85,1.0], int:1.7*p.muzzle, rad:5.2};
+    }
+    // phase tint
     let tr=1,tg=1,tb=1, amb=1;
     if(C.boss && !C.boss.dead && C.bossIntro<=0){
       if(C.boss.phase===2){ tr=1.12; tg=0.94; tb=0.9; }
       else if(C.boss.phase===3){ tr=1.18; tg=0.82; tb=0.9; }
     }
-    return {cam, sprites, groundFx, glows, dust, lights:C.lights, weapon, time:C.time, ambient:amb, tintR:tr,tintG:tg,tintB:tb, bob:p.bob};
+    return {cam, sprites, groundFx, glows, dust, lights:C.lights, flash, slashes:C.slashes, decals:C.decals,
+            weapon, time:T, ambient:amb, tintR:tr,tintG:tg,tintB:tb, bob:p.bob};
   };
 })();

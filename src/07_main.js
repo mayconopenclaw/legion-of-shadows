@@ -290,6 +290,7 @@
     R.touch = !!G.isTouch;
     R.bloomMode = G.isTouch ? 'cheap' : 'full';
     R.init(canvas);
+    if(R.glInit && !/nogl/.test(location.search)) R.glInit();
     applyPerf();
     try{ await LS.A.init(); }catch(e){ console.warn('asset load', e); }
     // apply key art background
@@ -348,7 +349,7 @@
     setBossPhase: (ph)=>{ if(C.boss){ C.boss.hp = C.boss.maxHp*(ph===1?1:ph===2?0.6:0.3); } },
     nearest: ()=>{ const p=C.player; let b=null,bd=1e9; for(const e of C.enemies){ if(e.dead) continue; const d=Math.hypot(e.x-p.x,e.y-p.y); if(d<bd){bd=d;b=e;} } return b?{x:b.x,y:b.y,type:b.type,hp:b.hp,state:b.state,dist:bd}:null; },
     forceBossAttack: ()=>{ if(C.boss){ C.boss.cd=0; } },
-    info: ()=>({W:R.W,H:R.H,fps:G.fps,shots:C.stats.shots,hits:C.stats.hits,sprites:(G._frame?G._frame.sprites.length:0),touch:G.isTouch,perf:G.perfScale,bloom:R.bloomMode,quality:G.quality}),
+    info: ()=>({W:R.W,H:R.H,fps:G.fps,shots:C.stats.shots,hits:C.stats.hits,sprites:(G._frame?G._frame.sprites.length:0),touch:G.isTouch,perf:G.perfScale,bloom:R.bloomMode,quality:G.quality,gl:!!R.glReady}),
     autoPerf: (on)=>{ G.autoPerf = !!on; },
     isTouch: ()=>G.isTouch,
     input: ()=>({ax:input.analogX, ay:input.analogY, fireHeld:input.fireHeld, ads:input.ads, lookX:input.lookX, lookY:input.lookY}),

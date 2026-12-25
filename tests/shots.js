@@ -52,20 +52,27 @@ const path = require('path'); const fs = require('fs');
   await page.evaluate(() => { const C = LS.C; const s = C.shadows[0]; if (s) { LS_TEST.teleport(s.x, s.y + 2.2, -Math.PI/2); } });
   await shot('09-shadow-spawned');
 
-  // army of 3 in combat: player + 3 shadows advancing on enemies in the south hall
+  // army of 3 + enemies + brazier staged in the south hall
   await page.evaluate(() => {
     const C = LS.C;
-    LS_TEST.teleport(16, 21.4, -Math.PI/2);
-    LS_TEST.spawnShadowAt('archer', 15.2, 20.9); LS_TEST.spawnShadowAt('heavy', 16.8, 20.9);
-    LS_TEST.pressF(); LS_TEST.pressF(); // attack mode
-    LS_TEST.spawn('soldier', 15.6, 18.0); LS_TEST.spawn('soldier', 16.9, 17.7);
-    LS_TEST.step(0.03, 55);
-    LS_TEST.aimAtNearest();
-    LS_TEST.step(0.02, 8);
+    LS_TEST.teleport(10.1, 18.15, 0.05);
+    LS_TEST.spawnShadowAt('archer', 12.3, 17.45); LS_TEST.spawnShadowAt('heavy', 12.3, 18.75);
+    LS_TEST.spawn('soldier', 14.1, 17.75); LS_TEST.spawn('soldier', 14.6, 18.35); LS_TEST.spawn('archer', 15.3, 17.95);
+    LS_TEST.step(0.03, 4);
+    const sh = C.shadows;
+    if(sh[0]){ sh[0].x=12.3; sh[0].y=17.45; sh[0].lunge=0; sh[0].moveAmt=0; sh[0].spawnT=0; sh[0].yaw=0; }
+    if(sh[1]){ sh[1].x=12.3; sh[1].y=18.75; sh[1].lunge=0; sh[1].moveAmt=0; sh[1].spawnT=0; sh[1].yaw=0; }
+    for(const e of C.enemies){ e.moveAmt=0.55; e.windupK=0.45; e.lunge=0.2; e.spawnT=0; e.yaw=Math.PI; }
+    LS_TEST.aimAt(14.2, 18.0);
+    C.player.pitch = 0.02;
+    LS.G.state = 'paused';
   });
-  await shot('10-army-fight');
-  await page.evaluate(() => { LS_TEST.step(0.03, 25); LS_TEST.aimAtNearest(); });
-  await shot('11-army-fight2');
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: path.join(outDir, '10-army-fight.png') });
+  await page.evaluate(() => { LS.G.state = 'playing'; LS_TEST.step(0.02, 4); LS_TEST.aimAt(14.3, 18.05); LS.G.state='paused'; });
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: path.join(outDir, '11-army-fight2.png') });
+  await page.evaluate(() => { LS.G.state = 'playing'; });
 
   // boss
   await page.evaluate(() => { LS_TEST.skipTo(5); LS_TEST.teleport(16, 11.5, -Math.PI/2); LS_TEST.step(0.02, 5); });
@@ -76,7 +83,7 @@ const path = require('path'); const fs = require('fs');
   await shot('14-boss-phase2');
   await page.evaluate(() => { LS_TEST.setBossPhase(3); LS_TEST.step(0.03, 50); });
   await shot('15-boss-phase3');
-  await page.evaluate(() => { LS_TEST.step(0.03, 90); });
+  await page.evaluate(() => { LS_TEST.step(0.03, 26); });
   await shot('16-boss-fight');
 
   // victory + defeat

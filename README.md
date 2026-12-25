@@ -47,6 +47,21 @@ O mesmo arquivo roda em desktop (mouse + teclado, pointer lock) e em celular/tab
 - **Áudio** só inicializa no primeiro gesto (política de autoplay do iOS/Android); `gesturestart`/duplo
   toque/contextmenu bloqueados para não dar zoom nem abrir menu.
 
+## Renderização (v32+)
+
+- **WebGL** para a cena 3D: paredes/piso/teto em malha texturizada, iluminação por ponto de luz por pixel
+  (tochas, braseiros, cristais, clarão do disparo), névoa exponencial; sprites animados como billboards
+  em GL. O passe 2D (bloom, glows, arcos de corte, decalques, arma, HUD) continua por cima.
+- **Fallback** automático para o raycasting por software (`LS.R._swFrame`) se WebGL não estiver disponível
+  (ou com `?nogl` na URL).
+- **Animação dos inimigos (procedural, dirigida por deslocamento real)**: ciclo de passo com fase por
+  distância percorrida (balanço, shear das pernas, inclinação), espelhamento conforme o lado em que o
+  jogador está, antecipação e investida no golpe com arco de corte, reação de dor/recuo ao ser atingido,
+  queda ao morrer (rotação até deitar) + poça de sangue, nascimento erguendo-se de uma fenda de sombra.
+  Sombras aliadas usam o mesmo sistema.
+- **Cenário**: texturas procedurais 128px com bisel/AO, tochas com chama animada e braseiros com luz
+  quente, névoa volumétrica em sprites, poeira em suspensão, decalques de sangue persistentes.
+
 ## Sistemas
 
 - **Extração de sombras** — corpos ficam 26 s no cenário; pressionar **E** inicia um canal de 0,8 s que

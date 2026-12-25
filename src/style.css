@@ -11,6 +11,7 @@ body{cursor:default}
 button{font-family:inherit}
 
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;background:#04050a}
+body:not(.touch) #scene{filter:contrast(1.06) saturate(1.12)}
 
 #vignette{position:absolute;inset:0;pointer-events:none;z-index:2;
   background:radial-gradient(ellipse at 50% 52%,rgba(0,0,0,0) 42%,rgba(2,2,8,.4) 80%,rgba(0,0,0,.82) 100%);}
